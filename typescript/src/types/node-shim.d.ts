@@ -15,7 +15,7 @@
  */
 /**
  * このツールが使う Node.js の API の型。
- * 依存を typescript と yaml だけにとどめるため、`@types/node` は入れず、使うものだけをここに書く。
+ * 依存を増やさないため、`@types/node` は入れず、使うものだけをここに書く。
  */
 
 declare module "node:fs" {

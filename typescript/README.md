@@ -10,16 +10,17 @@ TypeScript のプログラムの**機能ごとのコードの規模**（code・c
 
 ## 使い方
 
-Node.js 24 以上が要ります。ビルドは要りません。`typescript/` で依存を入れます。
+Node.js 24 以上が要ります。`typescript/` で、1 つのファイル `dist/fsa.mjs` にビルドします。
 
 ```sh
 npm ci
+npm run build
 ```
 
 付属の小さなアプリで試せます。
 
 ```sh
-node src/cli.ts analyze \
+node dist/fsa.mjs analyze \
   --project-root test/fixtures/shop \
   --entrypoints test/fixtures/shop/entrypoints.yaml
 ```
@@ -55,7 +56,7 @@ node src/cli.ts analyze \
 3. `tsconfig.json` のあるディレクトリを `--project-root` に指定して実行します。
 
    ```sh
-   node src/cli.ts analyze --project-root ../../my-app --entrypoints my-app.yaml
+   node dist/fsa.mjs analyze --project-root ../../my-app --entrypoints my-app.yaml
    ```
 
 | 引数 | 意味 | 既定 |
@@ -68,6 +69,24 @@ node src/cli.ts analyze \
 終了コードは、0 が正常、1 が入力の誤り、2 が総量の不一致、3 が内部エラーです。
 
 実際のアプリの定義の例が [`samples/`](samples/) にあります。
+
+### ほかの場所で使う
+
+`fsa.mjs` は、どの OS でも同じファイルです。動かすには `typescript` だけが要ります。型を調べるコンパイラが OS ごとの実行ファイルなので、`fsa.mjs` には含めていません。
+
+- **ファイルを置いて使う**：`dist/fsa.mjs` を置いたディレクトリで、`typescript` を入れます。版は合わせてください。
+
+  ```sh
+  npm install typescript@7.1.2
+  node fsa.mjs analyze --project-root <対象> --entrypoints <定義>
+  ```
+
+- **パッケージで使う**：`npm pack` で作った `.tgz` を入れると、`typescript` も一緒に入り、`fsa` コマンドで動きます。
+
+  ```sh
+  npm install ./feature-scale-analyzer-typescript-0.0.0.tgz
+  npx fsa analyze --project-root <対象> --entrypoints <定義>
+  ```
 
 ## 結果の見方
 
@@ -88,8 +107,13 @@ node src/cli.ts analyze \
 ```sh
 npm run typecheck   # 型の確かめ
 npm test            # テスト
+npm run build       # 1 つのファイルにまとめる（dist/fsa.mjs）
 ```
+
+ビルドしなくても、`node src/cli.ts analyze …` でソースのまま動かせます。
 
 ## ライセンス
 
 [Apache License 2.0](../LICENSE)
+
+ビルドした `fsa.mjs` には [yaml](https://eemeli.org/yaml/)（ISC License）を含みます。

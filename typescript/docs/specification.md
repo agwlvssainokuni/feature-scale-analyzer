@@ -54,11 +54,12 @@ fsa の TypeScript 版は、TypeScript のプログラムの**機能ごとのコ
 
 ## 3. コマンド
 
-Node.js 24 以上で動きます。ビルドは要りません。
+Node.js 24 以上で動きます。ビルドした `dist/fsa.mjs` は、`typescript` のほかに何も要りません。
 
 ```
 npm ci
-node src/cli.ts analyze --project-root <対象ルート> --entrypoints <定義> [--output-dir <出力先>] [--exclude <glob>]...
+npm run build
+node dist/fsa.mjs analyze --project-root <対象ルート> --entrypoints <定義> [--output-dir <出力先>] [--exclude <glob>]...
 ```
 
 | 引数 | 必須 | 意味 |
@@ -475,5 +476,6 @@ code・comment・blank のそれぞれで、次の式が正確な分数で成り
 | `src/compiler/` | TypeScript 7 のコンパイラとの接点 | |
 | `src/core/` | 分数、行の数、表示の加工、入力の誤り | |
 | `src/types/node-shim.d.ts` | 使う Node.js の API の型 | |
+| `scripts/build.ts` | 1 つのファイル `dist/fsa.mjs` へのビルド | 3 |
 
-依存は `typescript` と `yaml` だけです。型の確かめは `npm run typecheck`、テストは `npm test` で行います。
+実行のときの依存は `typescript` だけです。構文の解析と型の解決は、`typescript` が持つ OS ごとの実行ファイル（`tsc`）を子プロセスとして動かして行います。`yaml` は、ビルドのときに `esbuild` で `fsa.mjs` に含めます。型の確かめは `npm run typecheck`、テストは `npm test` で行います。

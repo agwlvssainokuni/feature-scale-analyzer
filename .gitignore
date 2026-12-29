@@ -6,6 +6,7 @@ hs_err_pid*
 
 # Node.js
 node_modules/
+dist/
 
 # IDE・OS
 .idea/

@@ -36,7 +36,8 @@ java -jar build/libs/feature-scale-analyzer-java-0.0.0.jar analyze \
 # TypeScript
 cd typescript
 npm ci
-node src/cli.ts analyze \
+npm run build
+node dist/fsa.mjs analyze \
   --project-root ../../my-app/frontend --entrypoints ../../my-app/fsa.yaml
 ```
 
