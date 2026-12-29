@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+/*
+ * Copyright 2026 agwlvssainokuni
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+import { randomBytes } from "node:crypto";
+import { allocate } from "./allocation/allocate.ts";
+import { analyze } from "./analyze.ts";
+import type { Environment } from "./analyze.ts";
+import { InputError, describeProblems } from "./core/problems.ts";
+import { visible } from "./core/text.ts";
+import { USAGE, parseOptions } from "./options.ts";
+
+export const EXIT_OK = 0;
+export const EXIT_INPUT_ERROR = 1;
+export const EXIT_UNBALANCED = 2;
+export const EXIT_INTERNAL_ERROR = 3;
+
+/** 引数を読んで計測し、終了コードを返す。 */
+export function main(argv: readonly string[], env: Environment): number {
+  let directory: string | undefined;
+  try {
+    const options = parseOptions(argv);
+    if (options === "HELP") {
+      env.stdout(USAGE);
+      return EXIT_OK;
+    }
+    const isBalanced = analyze(options, env, (created) => (directory = created.path));
+    return isBalanced ? EXIT_OK : EXIT_UNBALANCED;
+  } catch (e) {
+    if (e instanceof InputError) {
+      env.stderr(describeProblems(e.problems));
+      return EXIT_INPUT_ERROR;
+    }
+    const { name, message } = e instanceof Error ? e : new Error(String(e));
+    env.stderr(`内部エラー：${visible(name)}: ${visible(message)}\n`);
+    if (directory !== undefined) env.stderr(`途中まで書いた実行のディレクトリを残しました：${visible(directory)}\n`);
+    return EXIT_INTERNAL_ERROR;
+  }
+}
+
+if (import.meta.main) {
+  process.exitCode = main(process.argv.slice(2), {
+    stdout: (text) => process.stdout.write(text),
+    stderr: (text) => process.stderr.write(text),
+    cwd: process.cwd(),
+    now: () => new Date(),
+    randomBytes: () => randomBytes(4),
+    allocate,
+  });
+}
