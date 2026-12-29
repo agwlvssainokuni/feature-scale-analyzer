@@ -16,6 +16,7 @@
 
 package cherry.fsa.graph;
 
+import cherry.fsa.core.MethodSelector;
 import cherry.fsa.measure.DeepStack;
 import cherry.fsa.measure.LineProfile;
 import cherry.fsa.measure.SourceText;
@@ -30,13 +31,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** 文字列のソースからコールグラフを作り、比べやすい形にする。 */
-final class Graphs {
+public final class Graphs {
 
     private static final Pattern PATH = Pattern.compile("(?m)^// (\\S+\\.java)$");
 
     private Graphs() {}
 
-    static Structure structure(String sources) throws Exception {
+    public static Structure structure(String sources, MethodSelector... entrypoints) throws Exception {
         List<SourceText> texts = new ArrayList<>();
         Matcher matcher = PATH.matcher(sources);
         List<int[]> bounds = new ArrayList<>();
@@ -52,7 +53,7 @@ final class Graphs {
             int end = i + 1 < bounds.size() ? bounds.get(i + 1)[0] : sources.length();
             texts.add(text(paths.get(i), sources.substring(bounds.get(i)[1], end)));
         }
-        return DeepStack.call(() -> StructureAnalyzer.analyze(texts, List.of()));
+        return DeepStack.call(() -> StructureAnalyzer.analyze(texts, List.of(entrypoints)));
     }
 
     private static SourceText text(String path, String source) {
@@ -68,6 +69,10 @@ final class Graphs {
     static CallGraph of(String sources, Path... classpath) throws Exception {
         Structure structure = structure(sources);
         return DeepStack.call(() -> CallGraphBuilder.build(structure, List.of(classpath)));
+    }
+
+    public static CallGraph graph(Structure structure) throws Exception {
+        return DeepStack.call(() -> CallGraphBuilder.build(structure, List.of()));
     }
 
     /** 名前が caller のメソッドからの呼び出し先と、その数。パッケージ p の名前は省く。 */

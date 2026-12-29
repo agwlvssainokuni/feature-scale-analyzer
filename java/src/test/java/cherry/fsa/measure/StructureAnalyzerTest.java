@@ -16,6 +16,7 @@
 
 package cherry.fsa.measure;
 
+import cherry.fsa.data.FileMeasure;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import cherry.fsa.core.Diagnostic;

@@ -16,6 +16,7 @@
 
 package cherry.fsa.graph;
 
+import cherry.fsa.data.UnresolvedReason;
 import cherry.fsa.measure.MethodUnit;
 import cherry.fsa.measure.TypeNames;
 import cherry.fsa.measure.TypeUnit;

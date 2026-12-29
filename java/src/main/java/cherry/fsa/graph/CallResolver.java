@@ -17,6 +17,7 @@
 package cherry.fsa.graph;
 
 import cherry.fsa.core.MethodSignature;
+import cherry.fsa.data.UnresolvedReason;
 import cherry.fsa.graph.TypeHierarchy.Receiver;
 import cherry.fsa.measure.MethodUnit;
 import cherry.fsa.measure.Structure;

@@ -24,6 +24,7 @@ import cherry.fsa.core.InternalException;
 import cherry.fsa.core.LineCounts;
 import cherry.fsa.core.MethodSelector;
 import cherry.fsa.core.MethodSignature;
+import cherry.fsa.data.FileMeasure;
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ParseResult;
 import com.github.javaparser.ParserConfiguration;

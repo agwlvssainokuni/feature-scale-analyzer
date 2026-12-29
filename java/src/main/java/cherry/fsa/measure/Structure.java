@@ -17,6 +17,7 @@
 package cherry.fsa.measure;
 
 import cherry.fsa.core.Diagnostic;
+import cherry.fsa.data.FileMeasure;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.Node;
 import java.util.List;

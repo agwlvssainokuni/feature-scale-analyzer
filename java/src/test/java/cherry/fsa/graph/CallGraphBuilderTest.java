@@ -16,6 +16,7 @@
 
 package cherry.fsa.graph;
 
+import cherry.fsa.data.CallSite;
 import static cherry.fsa.graph.Graphs.from;
 import static cherry.fsa.graph.Graphs.unresolved;
 import static org.assertj.core.api.Assertions.assertThat;

@@ -14,25 +14,19 @@
  * limitations under the License.
  */
 
-package cherry.fsa.measure;
+package cherry.fsa.data;
 
-import cherry.fsa.core.LineCounts;
+import java.util.List;
 
 /**
- * 1 つのファイルの計測。{@code totals = inMethod + outsideMethod + unattributed} が常に成り立つ。
+ * ソースの型。
  *
- * @param failureReason 構文解析できなかった理由。解析できたら null
+ * @param fqcn 重なりを区別した型は {@code FQCN@パス:行}
  */
-public record FileMeasure(
+public record TypeRecord(
+        String fqcn,
         String relativePath,
-        String module,
-        String failureReason,
-        LineCounts totals,
-        LineCounts inMethod,
-        LineCounts outsideMethod,
-        LineCounts unattributed) {
-
-    public boolean isParsed() {
-        return failureReason == null;
-    }
-}
+        List<String> annotations,
+        List<String> supertypes,
+        boolean isInterface,
+        boolean isSpringComponent) {}

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.fsa.graph;
+package cherry.fsa.data;
 
 import cherry.fsa.core.MethodSignature;
 import java.util.Comparator;
@@ -32,7 +32,7 @@ public record CallSite(
         MethodSignature callee,
         int dispatchTargetCount) {
 
-    static final Comparator<CallSite> ORDER = Comparator.comparing(CallSite::relativePath)
+    public static final Comparator<CallSite> ORDER = Comparator.comparing(CallSite::relativePath)
             .thenComparingInt(CallSite::line)
             .thenComparingInt(CallSite::column)
             .thenComparing(CallSite::callee)

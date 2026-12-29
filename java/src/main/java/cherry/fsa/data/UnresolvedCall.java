@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.fsa.graph;
+package cherry.fsa.data;
 
 import cherry.fsa.core.MethodSignature;
 import java.util.Comparator;
@@ -34,7 +34,7 @@ public record UnresolvedCall(
         UnresolvedReason reason,
         String detail) {
 
-    static final Comparator<UnresolvedCall> ORDER = Comparator.comparing(UnresolvedCall::relativePath)
+    public static final Comparator<UnresolvedCall> ORDER = Comparator.comparing(UnresolvedCall::relativePath)
             .thenComparingInt(UnresolvedCall::line)
             .thenComparingInt(UnresolvedCall::column)
             .thenComparing(UnresolvedCall::caller);

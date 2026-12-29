@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.fsa.graph;
+package cherry.fsa.data;
 
 /** 呼び出し先を決められなかった理由。 */
 public enum UnresolvedReason {

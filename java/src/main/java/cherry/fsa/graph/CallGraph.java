@@ -18,6 +18,8 @@ package cherry.fsa.graph;
 
 import cherry.fsa.core.Diagnostic;
 import cherry.fsa.core.MethodSignature;
+import cherry.fsa.data.CallSite;
+import cherry.fsa.data.UnresolvedCall;
 import java.util.List;
 
 /**

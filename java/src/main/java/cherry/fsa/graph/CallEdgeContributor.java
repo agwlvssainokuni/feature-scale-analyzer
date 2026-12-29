@@ -16,6 +16,7 @@
 
 package cherry.fsa.graph;
 
+import cherry.fsa.data.CallSite;
 import cherry.fsa.measure.Structure;
 import java.util.List;
 
