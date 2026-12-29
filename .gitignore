@@ -1,0 +1,17 @@
+# Java / Gradle
+.gradle/
+build/
+*.class
+hs_err_pid*
+
+# Node.js
+node_modules/
+
+# IDE・OS
+.idea/
+out/
+.DS_Store
+Thumbs.db
+
+# ツールの実行結果（手元で試したとき）
+fsa-out/
