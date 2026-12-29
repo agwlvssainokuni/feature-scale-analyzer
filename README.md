@@ -5,10 +5,54 @@
 
 Java と TypeScript は別々のツールで計測します。機能を書く[エントリポイント定義](docs/definition-format.md)の形式は共通です。
 
-| 場所 | 対象 |
-| --- | --- |
-| [`java/`](java/) | Java（Maven・Gradle のマルチモジュール） |
-| [`typescript/`](typescript/) | TypeScript（React・React Router の画面のアプリ） |
+| 場所 | 対象 | 必要なもの | 文書 |
+| --- | --- | --- | --- |
+| [`java/`](java/) | Java（Maven・Gradle のマルチモジュール、Spring のアプリ） | Java 25 以上 | [使い方](java/README.md)・[仕様書](java/docs/specification.md) |
+| [`typescript/`](typescript/) | TypeScript（React・React Router の画面のアプリ） | Node.js 24 以上 | [使い方](typescript/README.md)・[仕様書](typescript/docs/specification.md) |
+
+## 使い方
+
+機能と、その入口を YAML に書きます。
+
+```yaml
+schemaVersion: "1.0"
+features:
+  - featureId: ORDER
+    description: 受注の登録と一覧
+    entrypoints:
+      - method: com.example.order.OrderController#place   # Java のメソッド
+      - route: /orders                                    # TypeScript の画面のルート
+```
+
+それぞれのツールで計測します。
+
+```sh
+# Java
+cd java
+./gradlew bootJar
+java -jar build/libs/feature-scale-analyzer-0.1.0.jar analyze \
+  --project-root ../../my-app/backend --entrypoints ../../my-app/fsa.yaml
+
+# TypeScript
+cd typescript
+npm ci
+node src/cli.ts analyze \
+  --project-root ../../my-app/frontend --entrypoints ../../my-app/fsa.yaml
+```
+
+どちらも `fsa-out/<実行 ID>/` に、人が読む `report.md` と、機械で読む `result/` を書きます。1 つの定義を両方で使うと、サーバーと画面の規模を同じ機能 ID で並べられます。
+
+## 2 つのツールの違い
+
+| | Java | TypeScript |
+| --- | --- | --- |
+| 数える単位 | メソッド | 関数（部品・フックを含む）・メソッド |
+| 起点 | `method` | `route`・`unit` |
+| 複数の機能が使うコード | 等分か、呼び出しの数の比 | 等分 |
+| 基盤の枠 | あり（`--platform`） | なし |
+| 型・定数だけのファイル | 未到達 | 使う機能に割り振る |
+| 計測の結果のデータ | `report.md`・JSON・JSONL・CSV | `report.md`（JSON は整合と未解決の呼び出しだけ） |
+| 入口の候補を拾う・按分だけをやり直す | あり（`suggest-entrypoints`・`report`） | なし |
 
 ## ライセンス
 
