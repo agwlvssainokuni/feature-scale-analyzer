@@ -25,6 +25,7 @@ import { LINE_KINDS } from "../core/amounts.ts";
 import type { LineShares } from "../core/amounts.ts";
 import { formatHundredths } from "../core/fraction.ts";
 import { groupBy, visible } from "../core/text.ts";
+import { TOOL_VERSION } from "../core/version.ts";
 import type { Definition } from "../definition/definition.ts";
 import { unusedGlobWarning } from "../project/glob.ts";
 import type { ProjectScan } from "../project/scan.ts";
@@ -36,9 +37,6 @@ import type { MeasuredFile } from "../source/codebase.ts";
 import { MarkdownWriter, codeSpan, number, text } from "./markdown.ts";
 import { UNRESOLVED_FILE } from "./results.ts";
 import { formatTime } from "./runDirectory.ts";
-
-/** ツールの版。結果の数え方が変わったことを、レポートから分かるようにする。 */
-export const TOOL_VERSION = "0.0.0";
 
 /** 未解決の呼び出しを、理由ごとにレポートに載せる数。全件は JSON に書く。 */
 export const SHOWN_CALLS = 50;

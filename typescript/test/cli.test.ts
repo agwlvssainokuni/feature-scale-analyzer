@@ -19,10 +19,10 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { allocate } from "../src/allocation/allocate.ts";
-import type { Environment } from "../src/analyze.ts";
 import { EXIT_INPUT_ERROR, EXIT_INTERNAL_ERROR, EXIT_OK, EXIT_UNBALANCED, main } from "../src/cli.ts";
 import { Fraction } from "../src/core/fraction.ts";
-import { projectWith, temporaryDirectory } from "./helpers.ts";
+import type { Environment } from "../src/environment.ts";
+import { REACT_TYPES, projectWith, temporaryDirectory } from "./helpers.ts";
 import type { Files } from "./helpers.ts";
 
 const SHOP = path.join(import.meta.dirname, "..", "samples", "shop");
@@ -286,12 +286,53 @@ describe("基盤の枠", () => {
   });
 });
 
+describe("エントリポイント定義のひな形", () => {
+  const suggest = (root: string, output: string, ...more: string[]) => run(["suggest-entrypoints", `--project-root=${root}`, `--output=${output}`, ...more]);
+
+  test("書いたひな形を、直さずに analyze に渡せる", () => {
+    const file = path.join(temporaryDirectory(), "new.yaml");
+    const { code, stdout, stderr } = suggest(SHOP, file, "--exclude", "none/**");
+    assert.deepEqual([code, stderr], [EXIT_OK, "警告：除外のパターン none/** に当たるファイルがありません（綴りの誤りの疑いがあります。解析は続けます）。\n"]);
+    assert.equal(stdout, `対象のファイルを読みました（ファイル 12 件、単位 16 件）\n候補は 3 件です（ルートのパスごとに 1 件）\nひな形を書きました：${file}\n`);
+    const analyzed = run(["analyze", "--project-root", SHOP, "--entrypoints", file]);
+    assert.deepEqual([analyzed.code, analyzed.stderr], [EXIT_OK, ""]);
+  });
+
+  test("既にあるファイルは上書きせず、書けない出力先とともに入力の誤りにする", () => {
+    const directory = temporaryDirectory();
+    const file = path.join(directory, "e.yaml");
+    fs.writeFileSync(file, "手で直した定義");
+    for (const [output, reason] of [[file, /同じ名前のファイルがあります/], [path.join(directory, "none/e.yaml"), /出力先のディレクトリがありません/]] as const) {
+      const { code, stderr } = suggest(SHOP, output);
+      assert.equal(code, EXIT_INPUT_ERROR);
+      assert.match(stderr, reason);
+    }
+    assert.equal(fs.readFileSync(file, "utf8"), "手で直した定義");
+  });
+
+  test("候補にできないルートは警告し、候補がなくてもひな形を書く", () => {
+    const file = path.join(temporaryDirectory(), "e.yaml");
+    const source = `import { createBrowserRouter, Navigate } from "react-router";
+const make = () => () => null;
+const Made = make();
+createBrowserRouter([{ path: "/made", element: <Made /> }, { path: "/old", element: <Navigate to="/made" /> }]);
+`;
+    const { code, stdout, stderr } = suggest(projectWith({ ...REACT_TYPES, "main.tsx": source }), file);
+    assert.equal(code, EXIT_OK);
+    assert.match(stdout, /候補がありませんでした/);
+    assert.match(stderr, /^警告：ルート \/made（main\.tsx:\d+、Made）は、描く部品が単位に当たらないので候補にしていません。\n$/);
+    assert.match(fs.readFileSync(file, "utf8"), /features: \[\]\n$/);
+  });
+});
+
 describe("終了コード", () => {
   test("引数の誤りは 1 で、直し方を示す", () => {
     const required = ["--project-root", SHOP, "--entrypoints", "x.yaml"];
     const cases: [string[], RegExp][] = [
       [[], /サブコマンドがありません/],
       [["measure"], /知らないサブコマンドです：measure/],
+      [["toString"], /知らないサブコマンドです：toString/],
+      [["suggest-entrypoints", "--entrypoints=x"], /知らない引数です：--entrypoints=x/],
       [["analyze"], /必須の引数がありません：--project-root/],
       [["analyze", "--project-root", SHOP], /必須の引数がありません：--entrypoints/],
       [["analyze", ...required, "--verbose"], /知らない引数です：--verbose/],
@@ -313,9 +354,15 @@ describe("終了コード", () => {
   });
 
   test("使い方は標準出力に書いて 0", () => {
-    for (const args of [["--help"], ["analyze", "-h"], ["analyze", "--project-root", SHOP, "--help"]]) {
+    const cases: [string[], string][] = [
+      [["--help"], "使い方：fsa <サブコマンド>"],
+      [["analyze", "-h"], "使い方：fsa analyze --project-root <対象ルート> --entrypoints <定義> ["],
+      [["analyze", "--project-root", SHOP, "--help"], "使い方：fsa analyze "],
+      [["suggest-entrypoints", "--help"], "使い方：fsa suggest-entrypoints --project-root <対象ルート> [--output <ファイル>] [--exclude <glob>]..."],
+    ];
+    for (const [args, start] of cases) {
       const { code, stdout } = run(args);
-      assert.deepEqual([code, stdout.startsWith("使い方：fsa analyze")], [EXIT_OK, true]);
+      assert.deepEqual([code, stdout.slice(0, start.length)], [EXIT_OK, start]);
     }
   });
 

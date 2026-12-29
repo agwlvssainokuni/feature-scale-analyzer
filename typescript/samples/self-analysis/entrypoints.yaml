@@ -1,15 +1,15 @@
 # このツール自身のエントリポイント定義。
 #
 # - 解析の対象ルート：typescript/（fsa analyze の --project-root）。
-# - コマンドは analyze の 1 つだけなので、処理の段階を 1 つずつ機能とする。起点は、src/analyze.ts が段階ごとに呼ぶ関数。
-# - 段階をつなぐ src/cli.ts と src/analyze.ts は、起点にしない（未到達に入る）。起点にすると、すべての段階に届いてしまう。
+# - ほとんどの処理は analyze のものなので、処理の段階を 1 つずつ機能とする。起点は、src/commands/ が段階ごとに呼ぶ関数。
+# - 段階をつなぐ src/cli.ts と src/commands/ は、起点にしない（未到達に入る）。起点にすると、すべての段階に届いてしまう。
 # - getter を読むところは呼び出しとしてたどらないので、定義の読み取りの Entry.get:string などは未到達に入る。
 schemaVersion: "1.0"
 features:
   - featureId: DEFINITION
     description: 引数と、エントリポイント定義・基盤コード定義を読む
     entrypoints:
-      - unit: src/options.ts#parseOptions
+      - unit: src/options.ts#parseCommand
       - unit: src/definition/definition.ts#loadDefinition
       - unit: src/definition/platform.ts#loadPlatformRules
   - featureId: MEASURE
@@ -49,6 +49,11 @@ features:
       - unit: src/output/results.ts#renderResults
       - unit: src/output/results.ts#renderUnresolved
       - unit: src/output/results.ts#renderReconciliation
+  - featureId: SUGGEST
+    description: 画面のルートから、エントリポイント定義のひな形を作る
+    entrypoints:
+      - unit: src/suggest/candidates.ts#findCandidates
+      - unit: src/suggest/template.ts#renderTemplate
 excludes:
   - scripts/**
   - test/**

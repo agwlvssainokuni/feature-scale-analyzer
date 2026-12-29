@@ -17,28 +17,33 @@
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import { allocate } from "./allocation/allocate.ts";
-import { analyze } from "./analyze.ts";
-import type { Environment } from "./analyze.ts";
+import { analyze } from "./commands/analyze.ts";
+import { suggestEntrypoints } from "./commands/suggest.ts";
 import { InputError, describeProblems } from "./core/problems.ts";
 import { visible } from "./core/text.ts";
-import { USAGE, parseOptions } from "./options.ts";
+import type { Environment } from "./environment.ts";
+import { parseCommand } from "./options.ts";
 
 export const EXIT_OK = 0;
 export const EXIT_INPUT_ERROR = 1;
 export const EXIT_UNBALANCED = 2;
 export const EXIT_INTERNAL_ERROR = 3;
 
-/** 引数を読んで計測し、終了コードを返す。 */
+/** 引数を読んでコマンドを動かし、終了コードを返す。 */
 export function main(argv: readonly string[], env: Environment): number {
   let directory: string | undefined;
   try {
-    const options = parseOptions(argv);
-    if (options === "HELP") {
-      env.stdout(USAGE);
-      return EXIT_OK;
+    const command = parseCommand(argv);
+    switch (command.name) {
+      case "help":
+        env.stdout(command.text);
+        return EXIT_OK;
+      case "suggest-entrypoints":
+        suggestEntrypoints(command.options, env);
+        return EXIT_OK;
+      case "analyze":
+        return analyze(command.options, env, (created) => (directory = created.path)) ? EXIT_OK : EXIT_UNBALANCED;
     }
-    const isBalanced = analyze(options, env, (created) => (directory = created.path));
-    return isBalanced ? EXIT_OK : EXIT_UNBALANCED;
   } catch (e) {
     if (e instanceof InputError) {
       env.stderr(describeProblems(e.problems));

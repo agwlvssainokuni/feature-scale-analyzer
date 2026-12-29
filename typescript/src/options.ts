@@ -21,25 +21,8 @@ import { OUTPUT_FORMATS } from "./output/results.ts";
 import type { OutputFormat } from "./output/results.ts";
 import { Exclude, GLOB_FIX, globProblem } from "./project/glob.ts";
 
-export const USAGE = `使い方：fsa analyze --project-root <対象ルート> --entrypoints <エントリポイント定義> [--platform <基盤コード定義>] [--output-dir <出力先>] [--format <形式>] [--allocation <按分方式>] [--exclude <glob>]...
-  --project-root  解析するプロジェクトのディレクトリ（直下に tsconfig.json があること）
-  --entrypoints   エントリポイント定義（YAML か JSON）
-  --platform      基盤コード定義（YAML・JSON・CSV）。当たったコードは、どの機能の規模にも入れずに基盤の枠に数える
-  --output-dir    出力先（既定は ./fsa-out）
-  --format        出力の形式。jsonl・json・csv・md をカンマで並べる（既定は jsonl,csv,md）
-  --allocation    複数の機能が使うコードの分け方。EQUAL_REACH（等分。既定）か CALL_COUNT（機能ごとの呼び出しの数の比）
-  --exclude       計測から外すファイルの glob（何度でも書けます）。対象ルートからの相対パス（/ 区切り）の全体に当て、
-                  大文字と小文字を区別します。**：0 個以上のディレクトリ、*：/ を含まない 0 文字以上、?：/ 以外の 1 文字
-                  （例：--exclude 'e2e/**' --exclude 'src/**/testing/**' --exclude vite.config.ts）。
-                  外したファイルも型の解決には使います。どのファイルにも当たらない glob は警告にして続けます。
-                  いつも外すものは、エントリポイント定義の excludes に並べて書けます（両方に書けば合わせて外します）。
-`;
-
-const USAGE_FIX = "使い方を fsa analyze --help で確かめてください。";
-const DEFAULT_OUTPUT = "./fsa-out";
-
-/** analyze の引数（書いたまま）。 */
-export interface Options {
+/** analyze の引数。パスは書いたまま。 */
+export interface AnalyzeOptions {
   projectRoot: string;
   entrypoints: string;
   platform: string | undefined;
@@ -49,69 +32,176 @@ export interface Options {
   excludes: Exclude[];
 }
 
-const NAMES = ["--project-root", "--entrypoints", "--platform", "--output-dir", "--format", "--allocation", "--exclude"] as const;
-type Name = (typeof NAMES)[number];
+/** suggest-entrypoints の引数。パスは書いたまま。 */
+export interface SuggestOptions {
+  projectRoot: string;
+  output: string;
+  excludes: Exclude[];
+}
 
-/** コマンドラインの引数を読む。使い方を尋ねていれば "HELP"。 */
-export function parseOptions(argv: readonly string[]): Options | "HELP" {
-  const fail = (reason: string, item?: string): never => {
-    throw new InputError([{ reason, item, fix: USAGE_FIX }]);
-  };
-  const [command, ...rest] = argv;
-  if (command === undefined) return fail("サブコマンドがありません。使えるサブコマンドは analyze です");
-  if (isHelp(command)) return "HELP";
-  if (command !== "analyze") return fail(`知らないサブコマンドです：${command}。使えるサブコマンドは analyze です`);
+/** 読み取ったコマンド。help は、使い方を尋ねられたとき。 */
+export type Command = { name: "analyze"; options: AnalyzeOptions } | { name: "suggest-entrypoints"; options: SuggestOptions } | { name: "help"; text: string };
 
-  const values = new Map<Name, string[]>();
+interface Option {
+  /** 値の呼び名。 */
+  value: string;
+  help: string;
+  isRequired?: true;
+  /** 何度でも書けるか。 */
+  isRepeatable?: true;
+}
+
+interface CommandSpec {
+  summary: string;
+  options: Readonly<Record<string, Option>>;
+  read(values: Values): Command;
+}
+
+const DEFAULT_OUTPUT_DIR = "./fsa-out";
+const DEFAULT_TEMPLATE = "./entrypoints.yaml";
+const DEFAULT_FORMATS = "jsonl,csv,md";
+const DEFAULT_ALLOCATION = "EQUAL_REACH";
+
+const PROJECT_ROOT: Option = { value: "対象ルート", help: "解析するプロジェクトのディレクトリ（直下に tsconfig.json があること）", isRequired: true };
+const EXCLUDE: Option = {
+  value: "glob",
+  help: `計測から外すファイルの glob（何度でも書けます）。対象ルートからの相対パス（/ 区切り）の全体に当て、
+大文字と小文字を区別します。**：0 個以上のディレクトリ、*：/ を含まない 0 文字以上、?：/ 以外の 1 文字
+（例：--exclude 'e2e/**' --exclude 'src/**/testing/**' --exclude vite.config.ts）。
+外したファイルも型の解決には使います。どのファイルにも当たらない glob は警告にして続けます。`,
+  isRepeatable: true,
+};
+const FORMAT_HELP = `出力の形式。${OUTPUT_FORMATS.join("・")} をカンマで並べる`;
+const ALLOCATION_HELP = "複数の機能が使うコードの分け方。EQUAL_REACH（等分）か CALL_COUNT（機能ごとの呼び出しの数の比）";
+
+const COMMANDS: Readonly<Record<string, CommandSpec>> = {
+  analyze: {
+    summary: "機能ごとの規模を計測する",
+    options: {
+      "--project-root": PROJECT_ROOT,
+      "--entrypoints": { value: "定義", help: "エントリポイント定義（YAML か JSON）", isRequired: true },
+      "--platform": { value: "基盤の定義", help: "基盤コード定義（YAML・JSON・CSV）。当たったコードは、どの機能の規模にも入れずに基盤の枠に数える" },
+      "--output-dir": { value: "出力先", help: `出力先（既定は ${DEFAULT_OUTPUT_DIR}）` },
+      "--format": { value: "形式", help: `${FORMAT_HELP}（既定は ${DEFAULT_FORMATS}）` },
+      "--allocation": { value: "按分方式", help: `${ALLOCATION_HELP}。既定は ${DEFAULT_ALLOCATION}` },
+      "--exclude": { ...EXCLUDE, help: `${EXCLUDE.help}\nいつも外すものは、エントリポイント定義の excludes に並べて書けます（両方に書けば合わせて外します）。` },
+    },
+    read: (values) => ({
+      name: "analyze",
+      options: {
+        projectRoot: values.required("--project-root"),
+        entrypoints: values.required("--entrypoints"),
+        platform: values.one("--platform"),
+        outputDir: values.one("--output-dir") ?? DEFAULT_OUTPUT_DIR,
+        formats: readFormats(values.one("--format") ?? DEFAULT_FORMATS),
+        allocation: readAllocation(values.one("--allocation") ?? DEFAULT_ALLOCATION),
+        excludes: readExcludes(values.all("--exclude")),
+      },
+    }),
+  },
+  "suggest-entrypoints": {
+    summary: "画面のルートを拾い、エントリポイント定義のひな形を書く",
+    options: {
+      "--project-root": PROJECT_ROOT,
+      "--output": { value: "ファイル", help: `ひな形を書くファイル（既定は ${DEFAULT_TEMPLATE}）。既にあれば上書きしない` },
+      "--exclude": EXCLUDE,
+    },
+    read: (values) => ({
+      name: "suggest-entrypoints",
+      options: { projectRoot: values.required("--project-root"), output: values.one("--output") ?? DEFAULT_TEMPLATE, excludes: readExcludes(values.all("--exclude")) },
+    }),
+  },
+};
+
+function overview(): string {
+  const width = Math.max(...Object.keys(COMMANDS).map((name) => name.length));
+  const lines = Object.entries(COMMANDS).map(([name, { summary }]) => `  ${name.padEnd(width)}  ${summary}\n`);
+  return `使い方：fsa <サブコマンド> [引数]...\n${lines.join("")}引数は fsa <サブコマンド> --help で確かめられます。\n`;
+}
+
+function usageOf(name: string, { summary, options }: CommandSpec): string {
+  const entries = Object.entries(options);
+  const shown = entries.map(([option, { value, isRequired, isRepeatable }]) => {
+    const written = `${option} <${value}>`;
+    return isRequired ? written : `[${written}]${isRepeatable ? "..." : ""}`;
+  });
+  const width = Math.max(...entries.map(([option]) => option.length));
+  const lines = entries.map(([option, { help }]) => `  ${option.padEnd(width)}  ${help.replaceAll("\n", `\n${" ".repeat(width + 4)}`)}\n`);
+  return `使い方：fsa ${name} ${shown.join(" ")}\n${summary}。\n\n${lines.join("")}`;
+}
+
+/** 引数の値。 */
+class Values {
+  private readonly values: ReadonlyMap<string, readonly string[]>;
+  private readonly fix: string;
+
+  constructor(values: ReadonlyMap<string, readonly string[]>, fix: string) {
+    this.values = values;
+    this.fix = fix;
+  }
+
+  all(name: string): readonly string[] {
+    return this.values.get(name) ?? [];
+  }
+
+  one(name: string): string | undefined {
+    return this.all(name)[0];
+  }
+
+  required(name: string): string {
+    return this.one(name) ?? fail(`必須の引数がありません：${name}`, this.fix, name);
+  }
+}
+
+function fail(reason: string, fix: string, item?: string): never {
+  throw new InputError([{ reason, item, fix }]);
+}
+
+/** コマンドラインの引数を読む。 */
+export function parseCommand(argv: readonly string[]): Command {
+  const names = Object.keys(COMMANDS).join("・");
+  const [name, ...rest] = argv;
+  if (name === undefined) return fail(`サブコマンドがありません。使えるサブコマンドは ${names} です`, "使い方を fsa --help で確かめてください。");
+  if (isHelp(name)) return { name: "help", text: overview() };
+  const spec = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  if (!spec) return fail(`知らないサブコマンドです：${name}。使えるサブコマンドは ${names} です`, "使い方を fsa --help で確かめてください。");
+
+  const fix = `使い方を fsa ${name} --help で確かめてください。`;
+  const values = new Map<string, string[]>();
   while (rest.length > 0) {
     const argument = rest.shift()!;
-    if (isHelp(argument)) return "HELP";
+    if (isHelp(argument)) return { name: "help", text: usageOf(name, spec) };
     const [, written = argument, attached] = /^(--[^=]*)=(.*)$/s.exec(argument) ?? [];
-    const name = NAMES.find((n) => n === written);
-    if (!name) return fail(`知らない引数です：${argument}`, written);
+    const option = Object.hasOwn(spec.options, written) ? spec.options[written] : undefined;
+    if (!option) return fail(`知らない引数です：${argument}`, fix, written);
 
     const value = attached ?? rest.shift();
     // 値を書き忘れて次の引数が続いているときも、値がないとみなす。空の glob は、glob の書き方の誤りとして知らせる。
-    const isMissing = value === undefined || (attached === undefined && value.startsWith("--")) || (value === "" && name !== "--exclude");
-    if (isMissing) return fail(`引数に値がありません：${name}`, name);
-    const known = values.get(name) ?? [];
-    if (known.length > 0 && name !== "--exclude") return fail(`同じ引数がくり返されています：${name}`, name);
-    values.set(name, [...known, value]);
+    const isMissing = value === undefined || (attached === undefined && value.startsWith("--")) || (value === "" && option !== spec.options["--exclude"]);
+    if (isMissing) return fail(`引数に値がありません：${written}`, fix, written);
+    const known = values.get(written) ?? [];
+    if (known.length > 0 && !option.isRepeatable) return fail(`同じ引数がくり返されています：${written}`, fix, written);
+    values.set(written, [...known, value]);
   }
-
-  const required = (name: Name): string => values.get(name)?.[0] ?? fail(`必須の引数がありません：${name}`, name);
-  return {
-    projectRoot: required("--project-root"),
-    entrypoints: required("--entrypoints"),
-    platform: values.get("--platform")?.[0],
-    outputDir: values.get("--output-dir")?.[0] ?? DEFAULT_OUTPUT,
-    formats: readFormats(values.get("--format")?.[0]),
-    allocation: readAllocation(values.get("--allocation")?.[0]),
-    excludes: readGlobs(values.get("--exclude") ?? []),
-  };
+  return spec.read(new Values(values, fix));
 }
 
 function isHelp(argument: string): boolean {
   return argument === "--help" || argument === "-h";
 }
 
-function readFormats(text = "jsonl,csv,md"): OutputFormat[] {
+function readFormats(text: string): OutputFormat[] {
   const names = text.split(",").map((name) => name.trim());
   const unknown = names.find((name) => !OUTPUT_FORMATS.some((format) => format === name));
-  if (unknown !== undefined) {
-    throw new InputError([{ reason: `知らない出力の形式です：${unknown}`, item: "--format", fix: `${OUTPUT_FORMATS.join("・")} から選び、カンマで並べてください（例：--format jsonl,md）。` }]);
-  }
+  if (unknown !== undefined) return fail(`知らない出力の形式です：${unknown}`, `${OUTPUT_FORMATS.join("・")} から選び、カンマで並べてください（例：--format jsonl,md）。`, "--format");
   return OUTPUT_FORMATS.filter((format) => names.includes(format));
 }
 
-function readAllocation(text: string | undefined): AllocationMode {
-  if (text === undefined) return "EQUAL_REACH";
-  const mode = ALLOCATION_MODES.find((m) => m === text);
-  if (!mode) throw new InputError([{ reason: `知らない按分方式です：${text}`, item: "--allocation", fix: `${ALLOCATION_MODES.join(" か ")} を指定してください。` }]);
-  return mode;
+function readAllocation(text: string): AllocationMode {
+  return ALLOCATION_MODES.find((mode) => mode === text) ?? fail(`知らない按分方式です：${text}`, `${ALLOCATION_MODES.join(" か ")} を指定してください。`, "--allocation");
 }
 
-function readGlobs(texts: readonly string[]): Exclude[] {
+function readExcludes(texts: readonly string[]): Exclude[] {
   const problems = texts.map((text) => globProblem(text, "除外のパターン")).flatMap((reason): Problem[] => (reason === undefined ? [] : [{ reason, item: "--exclude", fix: GLOB_FIX }]));
   if (problems.length > 0) throw new InputError(problems);
   return texts.map((text) => new Exclude(text, "OPTION"));

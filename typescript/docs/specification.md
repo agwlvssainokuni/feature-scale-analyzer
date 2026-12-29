@@ -16,8 +16,9 @@ fsa の TypeScript 版は、TypeScript のプログラムの**機能ごとのコ
 10. [按分と総量の整合](#10-按分と総量の整合)
 11. [出力](#11-出力)
 12. [警告](#12-警告)
-13. [制限](#13-制限)
-14. [ソースの構成](#14-ソースの構成)
+13. [`suggest-entrypoints`](#13-suggest-entrypoints)
+14. [制限](#14-制限)
+15. [ソースの構成](#15-ソースの構成)
 
 ## 1. 概要
 
@@ -59,6 +60,19 @@ Node.js 24 以上で動きます。ビルドした `dist/fsa.mjs` は、`typescr
 ```
 npm ci
 npm run build
+node dist/fsa.mjs <サブコマンド> [引数]...
+```
+
+| サブコマンド | すること |
+| --- | --- |
+| `analyze` | 機能ごとの規模を計測する |
+| `suggest-entrypoints` | 画面のルートを拾い、エントリポイント定義のひな形を書く（[13 章](#13-suggest-entrypoints)） |
+
+`fsa --help` と `fsa <サブコマンド> --help` で使い方を表示します。
+
+### `analyze` の引数
+
+```
 node dist/fsa.mjs analyze --project-root <対象ルート> --entrypoints <定義> [--platform <基盤の定義>] [--output-dir <出力先>] [--format <形式>] [--allocation <按分方式>] [--exclude <glob>]...
 ```
 
@@ -71,7 +85,6 @@ node dist/fsa.mjs analyze --project-root <対象ルート> --entrypoints <定義
 | `--format` | | 出力の形式（[11 章](#11-出力)）。`jsonl`・`json`・`csv`・`md` をカンマで並べる。既定は `jsonl,csv,md` |
 | `--allocation` | | 按分の方式（[10.4](#104-按分の方式)）。`EQUAL_REACH`（既定）か `CALL_COUNT` |
 | `--exclude` | | 計測から外すファイルの glob（[5.3](#53-除外)）。何度でも書ける |
-| `--help`・`-h` | | 使い方を表示して終わる |
 
 - 値は `--name value` と `--name=value` のどちらでも書けます。`--exclude` 以外を 2 度書くと誤りです。
 - 相対パスは、作業ディレクトリを基準にします。
@@ -509,7 +522,23 @@ code・comment・blank のそれぞれで、次の式が正確な分数で成り
 
 ルートの割り当ては、機能の `route` にパスがあるか、画面の単位が機能の `unit` にあれば済んでいるとみなします。包む部品だけが `unit` にあっても、済んだことにはなりません。転送だけのルートのように自前の部品を描かないものと、画面を除外したものは数えません。
 
-## 13. 制限
+## 13. `suggest-entrypoints`
+
+```
+node dist/fsa.mjs suggest-entrypoints --project-root <対象ルート> [--output <ファイル>] [--exclude <glob>]...
+```
+
+ルートの定義（[7 章](#7-ルートの読み取り)）から、エントリポイント定義のひな形（YAML）を書きます。候補が 1 件でもあれば、ひな形はそのまま `analyze` に渡せます。
+
+- **候補**：ルートのパス 1 つを、1 つの機能にします。同じパスのルートが複数あればまとめます。
+- **候補にしないもの**：転送だけのルートのように自前の部品を描かないものと、画面を除外したもの。描く部品がどれも単位に当たらないルートは、警告を出して候補から外します。読めない書き方のルート（[14 章](#14-制限)）は、警告なしで抜けます。
+- **`featureId`**：パスの英数字の語を `_` でつないだ大文字です（`/orders/:orderId` は `ORDERS_ORDER_ID`）。英数字がないパス（`/`・`/*` など）では、画面の部品の名前から作ります。64 文字までで、重なれば 2 つめから `_2`・`_3` を付けます。
+- **`description`**：画面の部品の名前です。画面を包む部品（`<RequireAuth>` など）は、ほかに画面がないときだけ載せます。
+- **`--output`**：既定は `./entrypoints.yaml` です。同じ名前のファイルがあれば、上書きせずに入力の誤りにします。
+
+機能 ID と説明は仮の値です。同じ機能のルートを 1 つの機能にまとめ、わざとどの機能にも入れないルート（`/*` など）は `ignoredRoutes` に移してから使ってください。画面のルートのない機能（関数を起点にするもの）は、手で足します。
+
+## 14. 制限
 
 - **読めないルートの書き方**：`createRoutesFromElements`、`useRoutes`、ルートの `Component: Page`、`<Routes>` の外の `<Route>`、React Router 以外のルータ、実行のときに組み立てるルート。画面を `unit` で書けば計測できます。読めないルートは、割り当て漏れの警告にも出ません。
 - **HOC で包んだ関数**：`memo`・`forwardRef` 以外の関数で包んだものは単位にならず、中の呼び出しもたどれません。`lazy` の中で `default: withAuth(m.Page)` のように包んだものも同じです。
@@ -518,13 +547,13 @@ code・comment・blank のそれぞれで、次の式が正確な分数で成り
 - **文言の鍵**：`` t(`${prefix}.title`) `` のように先頭を外から受け取る鍵と、名前空間や `keyPrefix` で一部を省いた鍵は結び付けられず、単位なしに残ります。`{ ja: { translation: {…} } }` のように、辞書の外側に言語などの段があるオブジェクトも同じです。
 - **対象の言語**：`.ts` と `.tsx` だけです。JavaScript・CSS・JSON は数えません。
 
-## 14. ソースの構成
+## 15. ソースの構成
 
 | 場所 | 役割 | 章 |
 | --- | --- | --- |
 | `src/cli.ts` | 入口と終了コード | 3 |
-| `src/options.ts` | 引数の読み取り | 3 |
-| `src/analyze.ts` | 処理の流れ、標準出力と警告 | 3・12 |
+| `src/options.ts` | サブコマンドと引数の読み取り | 3 |
+| `src/commands/` | サブコマンドごとの処理の流れ、標準出力と警告 | 3・12・13 |
 | `src/definition/` | エントリポイント定義と基盤コード定義の読み取り | 4 |
 | `src/project/` | 対象のファイルと除外の glob | 5 |
 | `src/source/lines.ts`・`units.ts` | 行の分類と帰属、単位 | 6 |
@@ -536,6 +565,7 @@ code・comment・blank のそれぞれで、次の式が正確な分数で成り
 | `src/analysis/names.ts`・`declarationLines.ts` | 名前の索引と、単位のないファイルの宣言・文言を使う単位 | 10.2 |
 | `src/reach/` | 起点、到達、ルートの割り当ての確かめ | 9・12 |
 | `src/allocation/` | 按分、基盤の規則の当てはめ、総量の整合 | 10 |
+| `src/suggest/` | 機能の候補とひな形 | 13 |
 | `src/output/` | 実行のディレクトリ、`report.md`、結果のデータ | 11 |
 | `src/compiler/` | TypeScript 7 のコンパイラとの接点 | |
 | `src/core/` | 分数、行の数、表示の加工、入力の誤り | |

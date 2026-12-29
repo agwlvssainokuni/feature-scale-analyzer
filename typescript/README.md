@@ -35,7 +35,13 @@ node dist/fsa.mjs analyze \
 ### 自分のプロジェクトを測る
 
 1. 測るプロジェクトの依存を入れておきます（`npm ci` など）。型の情報がないと、たどれない呼び出しが増えます。
-2. 機能の定義を YAML か JSON で書きます。Java 版と共通の形式で、すべての項目は[エントリポイント定義の形式](../docs/definition-format.md)にあります。
+2. 画面のルートを拾い、機能の定義のひな形を作ります（手で書き始めてもかまいません）。
+
+   ```sh
+   node dist/fsa.mjs suggest-entrypoints --project-root ../../my-app --output my-app.yaml
+   ```
+
+3. ひな形の機能 ID と説明を直し、同じ機能のルートをまとめます。Java 版と共通の形式で、すべての項目は[エントリポイント定義の形式](../docs/definition-format.md)にあります。
 
    ```yaml
    schemaVersion: "1.0"
@@ -53,11 +59,13 @@ node dist/fsa.mjs analyze \
      - vite.config.ts
    ```
 
-3. `tsconfig.json` のあるディレクトリを `--project-root` に指定して実行します。
+4. `tsconfig.json` のあるディレクトリを `--project-root` に指定して実行します。
 
    ```sh
    node dist/fsa.mjs analyze --project-root ../../my-app --entrypoints my-app.yaml
    ```
+
+### `analyze` の引数
 
 | 引数 | 意味 | 既定 |
 | --- | --- | --- |
@@ -122,7 +130,7 @@ rules:
 - **4 章の「未到達のファイル」**：どの機能からも届かなかったコードです。使っていないコードのほか、アプリの枠（共通のレイアウトなど）や、割り当て漏れの画面のコードも入ります。アプリの枠は、[基盤コード定義](#基盤コード定義)に書くと分けられます。
 - **5 章の「要確認」**：割り当て漏れのルート、見つからなかった起点、呼び出し先を決められなかったところです。定義を直して測り直すと、未到達が減ります。
 
-読めないルートの書き方などの制限は、仕様書の[制限](docs/specification.md#13-制限)にあります。
+読めないルートの書き方などの制限は、仕様書の[制限](docs/specification.md#14-制限)にあります。
 
 表計算ソフトで見るときは、`result/features.csv`（機能ごと）と `result/shares.csv`（どのファイルのどの関数が、どの機能へ何行入ったか）が使えます。
 
