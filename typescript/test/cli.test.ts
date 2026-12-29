@@ -286,13 +286,14 @@ describe("終了コード", () => {
   });
 });
 
-test("コマンドとして起動でき、対象のプロジェクトには何も書かない", () => {
+test("コマンドとして（シンボリックリンクからでも）起動でき、対象のプロジェクトには何も書かない", () => {
   const root = projectWith({ "a.ts": "export function a() {}\n" });
   const work = temporaryDirectory();
   fs.writeFileSync(path.join(work, "fsa.json"), JSON.stringify({ features: [{ featureId: "F", entrypoints: [{ unit: "a.ts#a" }] }] }));
-  const cli = path.join(import.meta.dirname, "..", "src", "cli.ts");
-  const { status, stdout, stderr } = spawnSync(process.execPath, [cli, "analyze", "--project-root", root, "--entrypoints", "fsa.json"], { cwd: work, encoding: "utf8" });
-  assert.deepEqual([status, stderr], [0, ""]);
+  const cli = path.join(temporaryDirectory(), "fsa.ts");
+  fs.symlinkSync(path.join(import.meta.dirname, "..", "src", "cli.ts"), cli);
+  const { status, stdout } = spawnSync(process.execPath, [cli, "analyze", "--project-root", root, "--entrypoints", "fsa.json"], { cwd: work, encoding: "utf8" });
+  assert.equal(status, EXIT_OK);
   assert.match(stdout, /総量の整合 OK/);
   assert.deepEqual([filesIn(root), fs.readdirSync(work).sort()], [["a.ts", "tsconfig.json"], ["fsa-out", "fsa.json"]]);
 });

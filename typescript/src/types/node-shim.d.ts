@@ -37,6 +37,7 @@ declare module "node:fs" {
   export function readFileSync(path: string, encoding: "utf8"): string;
   export function realpathSync(path: string): string;
   export function rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void;
+  export function symlinkSync(target: string, path: string): void;
   export function statSync(path: string): Stats;
   export function writeFileSync(path: string, data: string | Uint8Array, options?: WriteOptions): void;
 }
@@ -115,8 +116,6 @@ declare class TextEncoder {
 }
 
 interface ImportMeta {
-  /** このファイルを `node` に直に渡して起動したか。 */
-  readonly main: boolean;
   readonly dirname: string;
   readonly filename: string;
 }

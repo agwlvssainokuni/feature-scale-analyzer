@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 import { randomBytes } from "node:crypto";
+import fs from "node:fs";
 import { allocate } from "./allocation/allocate.ts";
 import { analyze } from "./analyze.ts";
 import type { Environment } from "./analyze.ts";
@@ -50,7 +51,13 @@ export function main(argv: readonly string[], env: Environment): number {
   }
 }
 
-if (import.meta.main) {
+/** このファイルを直に起動したか。`import.meta.main` は Node.js 24.2 からなので、起動したファイルの場所で見分ける。 */
+function isStarted(): boolean {
+  const [, script] = process.argv;
+  return script !== undefined && fs.existsSync(script) && fs.realpathSync(script) === import.meta.filename;
+}
+
+if (isStarted()) {
   process.exitCode = main(process.argv.slice(2), {
     stdout: (text) => process.stdout.write(text),
     stderr: (text) => process.stderr.write(text),
