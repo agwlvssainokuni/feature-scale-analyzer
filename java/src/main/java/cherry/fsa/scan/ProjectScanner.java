@@ -157,7 +157,7 @@ public final class ProjectScanner {
                 }
                 if (visited.add(real)) {
                     visit(child, childPath, visited);
-                } else if (Files.isSymbolicLink(child)) {
+                } else {
                     skippedLink(childPath, "symbolic link cycle");
                 }
             } else if (name.endsWith(".java") && Files.isRegularFile(real)) {

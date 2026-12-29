@@ -126,7 +126,7 @@ public final class SettingsResolver {
             if (value != null) {
                 settings.put(key, convert(key, value), value.origin());
             } else if (required.contains(key)) {
-                String label = key == Key.PROJECT_ROOT ? "<対象ルート>" : "<" + key.id() + ">";
+                String label = key == Key.PROJECT_ROOT ? "<対象ルート>" : "<エントリポイント定義>";
                 argumentProblems.add(
                         null,
                         key.option(),

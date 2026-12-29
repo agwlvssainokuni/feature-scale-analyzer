@@ -1,0 +1,48 @@
+{
+  "schemaVersion" : "1.0",
+  "runId" : "<実行ID>",
+  "rulesetVersion" : "1.0",
+  "toolVersion" : "<版>",
+  "startedAt" : "2026-01-02T03:04:05Z",
+  "sourceRunId" : null,
+  "settings" : {
+    "command" : "analyze",
+    "projectRoot" : "<shop>",
+    "entrypoints" : "<shop>/entrypoints.yaml",
+    "platform" : "<shop>/platform.yaml",
+    "config" : null,
+    "outputDir" : "<work>/out",
+    "format" : [
+      "jsonl",
+      "json",
+      "csv",
+      "md"
+    ],
+    "allocation" : "EQUAL_REACH",
+    "rulesetVersion" : "1.0",
+    "lang" : "ja",
+    "includeTests" : false,
+    "modules" : [ ],
+    "excludeModules" : [ ],
+    "exclude" : [ ],
+    "classpath" : [ ],
+    "sourceOfEachValue" : {
+      "allocation" : "default",
+      "classpath" : "default",
+      "config" : "default",
+      "entrypoints" : "argument",
+      "exclude" : "default",
+      "excludeModules" : "default",
+      "format" : "argument",
+      "includeTests" : "default",
+      "lang" : "default",
+      "modules" : "default",
+      "outputDir" : "argument",
+      "platform" : "argument",
+      "projectRoot" : "argument",
+      "rulesetVersion" : "default"
+    }
+  },
+  "entrypointDefinitionDigest" : "sha256:2f177f01a1418ad423aa3147158561a698fcf98251742a5e7cedfae46266ceea",
+  "definitionExcludes" : [ ]
+}

@@ -158,7 +158,7 @@ public final class StructureAnalyzer {
             if (!result.isSuccessful() || result.getResult().isEmpty()) {
                 return result.getProblems().isEmpty()
                         ? "syntax error"
-                        : firstLine(result.getProblems().getFirst().getMessage());
+                        : firstLine(result.getProblems().getFirst().getVerboseMessage());
             }
             unit = result.getResult().get();
         } catch (StackOverflowError e) {

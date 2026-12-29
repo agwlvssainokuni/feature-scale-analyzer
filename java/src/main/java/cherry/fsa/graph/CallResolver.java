@@ -196,18 +196,20 @@ final class CallResolver {
         if (result.callee() != null) {
             return targets(null, result.callee());
         }
-        UnresolvedReason reason = result.reason();
         if (solved.failure() != null && !(solved.failure() instanceof UnsolvedSymbolException)) {
             return resolverError(solved.failure());
         }
-        if (reason == UnresolvedReason.RECEIVER_UNKNOWN
+        if (result.reason() == UnresolvedReason.RECEIVER_UNKNOWN
                 && call.node() instanceof MethodCallExpr method
                 && isReceiverResolvable(method.getScope().orElseThrow())) {
-            reason = fallback.hasMissingArgument(method, call.owner())
-                    ? UnresolvedReason.NOT_IN_SOURCE
-                    : UnresolvedReason.RESOLVER_ERROR;
+            if (fallback.hasMissingArgument(method, call.owner())) {
+                return unresolved(UnresolvedReason.NOT_IN_SOURCE);
+            }
+            return solved.failure() != null
+                    ? resolverError(solved.failure())
+                    : unresolved(UnresolvedReason.RESOLVER_ERROR);
         }
-        return unresolved(reason);
+        return unresolved(result.reason());
     }
 
     private boolean isReceiverResolvable(Expression scope) {

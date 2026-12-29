@@ -1,0 +1,15 @@
+# 機能と、その入口のメソッド
+schemaVersion: "1.0"
+features:
+- featureId: ORDER_PLACE
+  description: 注文を受け付ける
+  entrypoints:
+  - method: com.example.shop.order.OrderController#place
+- featureId: ORDER_FIND
+  description: 注文を見る
+  entrypoints:
+  - method: com.example.shop.order.OrderController#find(long)
+- featureId: STOCK_REPLENISH
+  description: 在庫を元に戻す（毎晩）
+  entrypoints:
+  - method: com.example.shop.stock.StockService#replenish()
