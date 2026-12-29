@@ -7,7 +7,6 @@
 #   画面のない処理（起動時と定期実行）は、扱うデータの機能に入れる。
 # - 依存 JAR を --classpath に渡す（bootWar で作った WAR の WEB-INF/lib と WEB-INF/lib-provided を取り出すなど）。
 #   渡さないと、たどれない呼び出しが増え、未到達が大きく増える。
-# - cherry.mastersmith.target パッケージは、既定の除外（**/target/**）に当たるので、計測に入らない。
 schemaVersion: "1.0"
 features:
   - featureId: auth

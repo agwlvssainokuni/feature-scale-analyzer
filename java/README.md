@@ -77,7 +77,7 @@ fsa analyze \
 | `--classpath` | 依存 JAR か、JAR のあるディレクトリ。OS のパスの区切りで並べる | なし |
 | `--allocation` | 按分の方式。`EQUAL_REACH`（到達した機能で等分）か `CALL_COUNT`（呼び出しの数で重み付け） | `EQUAL_REACH` |
 | `--module`・`--exclude-module` | 対象にする・外すモジュール。何度でも書ける | すべて |
-| `--exclude` | 数えないファイルの glob。何度でも書ける | `**/build/**`・`**/target/**` |
+| `--exclude` | 数えないファイルの glob。何度でも書ける。ビルドの出力先の `build`・`target` は、書かなくても数えない | なし |
 | `--include-tests` | `src/test` などのテストのコードも数える | 数えない |
 | `--output-dir` | 出力先 | `./fsa-out` |
 | `--format` | `jsonl`・`json`・`csv`・`md` をカンマで並べる | `jsonl,csv,md` |

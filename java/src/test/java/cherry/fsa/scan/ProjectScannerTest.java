@@ -143,14 +143,40 @@ class ProjectScannerTest {
         Files.createSymbolicLink(root.resolve("src/out"), root.toAbsolutePath().getParent());
         Files.createSymbolicLink(root.resolve("src/Link.java"), root.resolve("src/a/A.java"));
         ScanResult result = scan(List.of(), List.of(), List.of("**/gen/**"), false);
-        assertThat(paths(result)).containsExactly("src/Link.java");
+        assertThat(paths(result)).containsExactly("src/Link.java", "src/build/B.java");
         assertThat(result.diagnostics())
                 .extracting(d -> d.kind() + " " + d.relativePath())
                 .containsExactly(
                         "SINGLE_MODULE null",
                         "SYMLINK_SKIPPED src/broken",
-                        "EXCLUDED_BY_DEFAULT src/build",
                         "SYMLINK_SKIPPED src/loop",
                         "SYMLINK_SKIPPED src/out");
+    }
+
+    @Test
+    void ビルドの出力先だけを外し_同じ名前のパッケージは数える() throws IOException {
+        java(
+                "src/main/java/a/target/A.java",
+                "src/main/java/a/build/x/B.java",
+                "target/generated/C.java",
+                "build/D.java",
+                "vendor/x/target/E.java",
+                "vendor/y/src/F.java",
+                "vendor/y/build/G.java",
+                "plain/target/H.java");
+        Files.writeString(root.resolve("vendor/x/pom.xml"), "<project/>");
+        ScanResult result = scan();
+        assertThat(paths(result))
+                .containsExactly(
+                        "plain/target/H.java",
+                        "src/main/java/a/build/x/B.java",
+                        "src/main/java/a/target/A.java",
+                        "vendor/y/src/F.java");
+        assertThat(result.diagnostics())
+                .extracting(d -> d.kind() + " " + d.relativePath())
+                .containsExactly(
+                        "SINGLE_MODULE null",
+                        "EXCLUDED_BY_DEFAULT vendor/x/target",
+                        "EXCLUDED_BY_DEFAULT vendor/y/build");
     }
 }

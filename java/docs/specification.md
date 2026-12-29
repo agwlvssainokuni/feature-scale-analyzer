@@ -84,7 +84,7 @@ Java 25 以上で動きます。
 | `--include-tests` | `includeTests` | テストのコードも数える | 数えない |
 | `--module` | `modules` | 対象のモジュール | すべて |
 | `--exclude-module` | `excludeModules` | 外すモジュール | なし |
-| `--exclude` | `exclude` | 除外の glob。既定の除外に足す | なし |
+| `--exclude` | `exclude` | 除外の glob | なし |
 | `--classpath` | `classpath` | 依存 JAR か、JAR のあるディレクトリ（直下だけ） | なし |
 | `--config` | | 設定ファイル | なし |
 | `--verbose` | | 詳しいログを標準エラーに出す | 出さない |
@@ -196,7 +196,8 @@ common,FILE,GLOB,**/common/**
 
 対象ルートの下の `.java` を列挙します。
 
-- **除外**：既定の `**/build/**`・`**/target/**` に、`--exclude`・設定ファイルの `exclude`・エントリポイント定義の `excludes` を足したもの。既定の除外でソースのあるディレクトリを外したときは、気づけるように診断に残します（モジュールの直下の `build`・`target` は除く）。
+- **ビルドの出力先**：プロジェクトのディレクトリの直下にある `build` と `target` は外します。プロジェクトのディレクトリは、モジュールか、`pom.xml`・`build.gradle(.kts)`・`settings.gradle(.kts)`・`src` のどれかがあるディレクトリです。`src/main/java/com/example/target` のような、同じ名前のパッケージは数えます。モジュールとして見つからなかったプロジェクトの出力先に `.java` があれば、外したことを診断に残します。
+- **除外**：`--exclude`・設定ファイルの `exclude`・エントリポイント定義の `excludes` の glob に当たるもの。
 - **テストのコード**：モジュールの `src/<名前>/` で、名前が `test` で始まるか `Test` で終わるもの。`--include-tests` がなければ外します。
 - **記号リンク**：たどります。対象ルートの外を指すもの、切れたもの、同じディレクトリに 2 度めに来たものはたどらず、診断に残します。同じファイルを 2 回数えることはありません。
 
@@ -448,7 +449,7 @@ Spring のコンポーネントは、`@Component`・`@Service`・`@Repository`�
 | `MODULE_NOT_FOUND` | WARNING | ビルド定義のモジュールを飛ばした |
 | `MODULE_DETECTION_INCOMPLETE` | WARNING | Gradle の設定に読めない書き方があった |
 | `SINGLE_MODULE` | INFO | 対象ルートを 1 つのモジュールとした |
-| `EXCLUDED_BY_DEFAULT` | INFO | ソースのあるディレクトリを既定の除外で外した |
+| `EXCLUDED_BY_DEFAULT` | INFO | モジュールとして見つからなかったプロジェクトの、ソースのあるビルドの出力先を外した |
 | `SYMLINK_SKIPPED` | INFO | 記号リンクか、読めないディレクトリをたどらなかった |
 | `CLASSPATH_EMPTY_DIRECTORY` | WARNING | 依存 JAR のディレクトリに JAR がない |
 | `CLASSPATH_ENTRY_SKIPPED` | WARNING | 読めない、または大きすぎる JAR かクラスを使わなかった |
@@ -460,7 +461,6 @@ Spring のコンポーネントは、`@Component`・`@Service`・`@Repository`�
 - **実行のときに決まる呼び出し**：リフレクション、AOP、設定ファイルで組み立てる Bean、`@Bean` のメソッドの呼び出しなどは、辺になりません。必要なら起点に足します。
 - **型の解決の部品の限界**：深いジェネリクスの推論や、`switch` 式の中のラムダ式などを決められないことがあります。未解決として示します。
 - **生成されるコード**：Lombok や注釈処理で作られるメソッドはソースにないので、呼び出しは未解決になります。
-- **`build`・`target` という名前のパッケージ**：既定の除外 `**/build/**`・`**/target/**` に当たるので、ソースでも計測に入りません。既定の除外は消せません。外したことは、診断 `EXCLUDED_BY_DEFAULT` で分かります。
 - **ビルド定義**：Gradle は文字列のリテラルで書いた `include` だけを、Maven は `<profiles>` の外の `<modules>` だけを読みます。見つからなかったモジュールのファイルも数えますが、上のモジュールのものになり、`--module` では選べません。その `src/test` もテストのコードとみなされません。
 - **対象の言語**：`.java` だけです。Kotlin・XML・SQL などは数えません。
 

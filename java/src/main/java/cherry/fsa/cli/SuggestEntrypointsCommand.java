@@ -87,7 +87,7 @@ final class SuggestEntrypointsCommand implements Callable<Integer> {
     @Option(
             names = "--exclude",
             paramLabel = "<glob>",
-            description = "外すパターン（くり返し指定できる。既定の **/build/**・**/target/** に足す）")
+            description = "外すパターン（くり返し指定できる。ビルドの出力先の build・target は、書かなくても外す）")
     private List<String> exclude;
 
     private final Console console;

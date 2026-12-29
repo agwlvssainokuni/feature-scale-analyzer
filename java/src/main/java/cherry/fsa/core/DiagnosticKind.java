@@ -38,7 +38,7 @@ public enum DiagnosticKind {
     MODULE_DETECTION_INCOMPLETE,
     /** 対象ルートを 1 つのモジュールとして扱った。 */
     SINGLE_MODULE,
-    /** Java のソースを含むディレクトリを既定の除外で外した。 */
+    /** モジュールとして見つからなかったプロジェクトの、Java のソースを含むビルドの出力先を外した。 */
     EXCLUDED_BY_DEFAULT,
     /** 依存 JAR のディレクトリに JAR がない。 */
     CLASSPATH_EMPTY_DIRECTORY,

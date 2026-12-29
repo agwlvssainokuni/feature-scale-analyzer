@@ -36,14 +36,18 @@ import java.util.stream.Stream;
 /** 対象ルートから、モジュールと計測の対象のソースファイルを見つける。 */
 public final class ProjectScanner {
 
-    private static final String DEFAULT_EXCLUDES = "**/build/**, **/target/**";
-    private static final List<Glob> DEFAULT_GLOBS = List.of(Glob.parse("**/build/**"), Glob.parse("**/target/**"));
+    /** ビルドの出力先の名前（Gradle と Maven の既定）。 */
+    private static final Set<String> BUILD_OUTPUTS = Set.of("build", "target");
+
+    /** これがあるディレクトリは、モジュールとして見つからなくてもプロジェクトとみなす。 */
+    private static final List<String> PROJECT_MARKS =
+            List.of("pom.xml", "build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle", "src");
 
     /**
      * 走査の指定。
      *
      * @param modules 対象にするモジュール。空ならすべて
-     * @param excludes 既定の除外に足す glob
+     * @param excludes 外す glob
      */
     public record Request(
             Path projectRoot,
@@ -191,20 +195,31 @@ public final class ProjectScanner {
         if (matches(excludes, relative)) {
             return true;
         }
-        if (matches(DEFAULT_GLOBS, relative)) {
-            // モジュールの直下の build・target はビルドの出力なので、知らせない
-            int slash = relative.lastIndexOf('/');
-            String parent = slash < 0 ? Module.ROOT : relative.substring(0, slash);
-            if (modules.stream().noneMatch(m -> m.path().equals(parent)) && containsJava(directory)) {
-                diagnostics.add(Diagnostic.info(
-                        DiagnosticKind.EXCLUDED_BY_DEFAULT,
-                        relative,
-                        null,
-                        "a directory with .java files was excluded by the default patterns " + DEFAULT_EXCLUDES));
-            }
+        return isBuildOutput(directory, relative) || (!request.includeTests() && isTest(relative + "/"));
+    }
+
+    /** ビルドの出力先か。同じ名前のパッケージを外さないように、プロジェクトのディレクトリの直下にあるものだけとする。 */
+    private boolean isBuildOutput(Path directory, String relative) {
+        int slash = relative.lastIndexOf('/');
+        if (!BUILD_OUTPUTS.contains(relative.substring(slash + 1))) {
+            return false;
+        }
+        String parent = slash < 0 ? Module.ROOT : relative.substring(0, slash);
+        if (modules.stream().anyMatch(m -> m.path().equals(parent))) {
             return true;
         }
-        return !request.includeTests() && isTest(relative + "/");
+        if (PROJECT_MARKS.stream().noneMatch(mark -> Files.exists(directory.resolveSibling(mark)))) {
+            return false;
+        }
+        if (containsJava(directory)) {
+            diagnostics.add(Diagnostic.info(
+                    DiagnosticKind.EXCLUDED_BY_DEFAULT,
+                    relative,
+                    null,
+                    "a directory with .java files was excluded as the build output of a project"
+                            + " that is not a known module"));
+        }
+        return true;
     }
 
     private static boolean containsJava(Path directory) {
@@ -219,7 +234,6 @@ public final class ProjectScanner {
         Module module = Module.ownerOf(relative, modules);
         if (module.excluded()
                 || matches(excludes, relative)
-                || matches(DEFAULT_GLOBS, relative)
                 || (!request.includeTests() && isTest(relative))) {
             return;
         }
