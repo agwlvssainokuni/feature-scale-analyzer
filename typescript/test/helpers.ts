@@ -75,3 +75,35 @@ export function projectWith(files: Files): string {
 export function codebaseOf(files: Files, excludes: readonly Glob[] = []): Codebase {
   return new Codebase(compiler(), scanProject(compiler(), projectWith(files), excludes));
 }
+
+/** 型の解決に使う、react と react-router の最小の型の宣言。 */
+export const REACT_TYPES: Files = {
+  "types/react.d.ts": `
+declare module "react" {
+  export type ReactNode = unknown;
+  export function memo<T>(component: T): T;
+  export function forwardRef<P>(render: (props: P, ref: unknown) => ReactNode): (props: P) => ReactNode;
+  export function lazy<T>(load: () => Promise<{ default: T }>): T;
+  export function useCallback<T>(callback: T, deps: readonly unknown[]): T;
+  export function useState<T>(initial: T): [T, (next: T) => void];
+  export function useEffect(effect: () => void, deps?: readonly unknown[]): void;
+  export function createContext<T>(initial: T): { Provider: (props: { value: T; children?: ReactNode }) => ReactNode; current: T };
+  export function useContext<T>(context: { current: T }): T;
+  export abstract class Component<P = {}> { constructor(props: P); props: P; render(): ReactNode; }
+  const React: { memo: typeof memo; forwardRef: typeof forwardRef; useCallback: typeof useCallback };
+  export default React;
+}
+declare module "react-router" {
+  type Element = unknown;
+  export function Routes(props: { children?: Element }): Element;
+  export function Route(props: { path?: string; index?: boolean; element?: Element; lazy?: unknown; children?: Element }): Element;
+  export function Navigate(props: { to: string }): Element;
+  export function Outlet(): Element;
+  export function createBrowserRouter(routes: object[]): unknown;
+}
+declare namespace JSX {
+  interface ElementChildrenAttribute { children: {} }
+  interface IntrinsicElements { [name: string]: any }
+}
+`,
+};
