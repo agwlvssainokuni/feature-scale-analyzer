@@ -51,7 +51,6 @@ node dist/fsa.mjs analyze \
 | 起点 | `method` | `route`・`unit` |
 | 基盤の規則 | `file`・`class`・`method` | `file`・`unit` |
 | 型・定数だけのファイル | 未到達 | 使う機能に割り振る |
-| 計測の結果のデータ | `report.md`・JSON・JSONL・CSV | `report.md`（JSON は整合と未解決の呼び出しだけ） |
 | 入口の候補を拾う・按分だけをやり直す | あり（`suggest-entrypoints`・`report`） | なし |
 
 ## ライセンス

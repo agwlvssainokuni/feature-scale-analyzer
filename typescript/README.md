@@ -25,7 +25,7 @@ node dist/fsa.mjs analyze \
   --entrypoints samples/shop/entrypoints.yaml
 ```
 
-`fsa-out/<実行 ID>/report.md` に、次のような表ができます（列は一部です）。
+`fsa-out/<実行 ID>/report.md` に、次のような表ができます（列は一部です）。同じ値を、`result/` に CSV と JSONL でも書きます。
 
 | 機能 | 説明 | code | comment | blank | 到達した単位 |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -65,6 +65,7 @@ node dist/fsa.mjs analyze \
 | `--entrypoints` | 機能の定義の YAML か JSON（必須） | |
 | `--platform` | 基盤コード定義の YAML・JSON・CSV | なし |
 | `--output-dir` | 出力先 | `./fsa-out` |
+| `--format` | 出力の形式。`jsonl`・`json`・`csv`・`md` をカンマで並べる | `jsonl,csv,md` |
 | `--allocation` | 複数の機能が使うコードの分け方。`EQUAL_REACH`（等分）か `CALL_COUNT`（呼び出しの数の比） | `EQUAL_REACH` |
 | `--exclude` | 数えないファイルの glob。何度でも書ける | なし |
 
@@ -122,6 +123,8 @@ rules:
 - **5 章の「要確認」**：割り当て漏れのルート、見つからなかった起点、呼び出し先を決められなかったところです。定義を直して測り直すと、未到達が減ります。
 
 読めないルートの書き方などの制限は、仕様書の[制限](docs/specification.md#13-制限)にあります。
+
+表計算ソフトで見るときは、`result/features.csv`（機能ごと）と `result/shares.csv`（どのファイルのどの関数が、どの機能へ何行入ったか）が使えます。
 
 ## 文書
 

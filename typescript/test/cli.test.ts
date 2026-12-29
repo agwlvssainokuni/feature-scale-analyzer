@@ -100,7 +100,21 @@ describe("付属のアプリの計測", () => {
 要約：総量の整合 OK、未解決の呼び出し 2 件、解析不可のファイル 0 件、出力先 ${directory}
 `,
     );
-    assert.deepEqual(Object.keys(results!), ["report.md", "result/reconciliation.json", "result/unresolved.json"]);
+    const tables = ["buckets", "features", "shares"].flatMap((name) => [`result/${name}.csv`, `result/${name}.jsonl`]);
+    assert.deepEqual(Object.keys(results!), [...["report.md", "result/reconciliation.json", "result/unresolved.json", ...tables]].sort());
+  });
+
+  test("明細の合計は、機能と枠の行の数と一致する", () => {
+    const rows = (name: string) => results![`result/${name}.jsonl`]!.trimEnd().split("\n").map((line) => JSON.parse(line) as Record<string, any>);
+    const sums = new Map<string, Fraction>();
+    const fraction = (text: string) => Fraction.of(...(text.split("/").map(Number) as [number, number?]));
+    for (const { featureId, bucket, code } of rows("shares")) sums.set(featureId ?? bucket, (sums.get(featureId ?? bucket) ?? Fraction.ZERO).plus(fraction(code)));
+    for (const { featureId, bucket, code } of [...rows("features"), ...rows("buckets")]) assert.equal(`${sums.get(featureId ?? bucket) ?? 0}`, code);
+  });
+
+  test("選んだ形式だけを書く。整合と未解決の呼び出しは、いつも書く", () => {
+    assert.deepEqual(Object.keys(run(shop("--format", "json, json")).results!), ["result/reconciliation.json", "result/result.json", "result/unresolved.json"]);
+    assert.deepEqual(Object.keys(run(shop("--format=md")).results!), ["report.md", "result/reconciliation.json", "result/unresolved.json"]);
   });
 
   test("機能ごとの行の数を、正確な分数で書く", () => {
@@ -233,6 +247,12 @@ test("references をたどったときは、読んだ設定をレポートに書
   assert.match(section(results!["report.md"]!, "6. 算出方法"), /`tsconfig\.app\.json` のものを使いました.*\n {2}- `tsconfig\.app\.json`：1 件/);
 });
 
+test("CSV の値に ' を付けたら、レポートに書く", () => {
+  const { results } = runWith({ "+a.ts": "export function a() {}\n" }, definitionOf("unit: +a.ts#a"));
+  assert.match(results!["result/shares.csv"]!, /,'\+a\.ts#a,'\+a\.ts,/);
+  assert.match(section(results!["report.md"]!, "6. 算出方法"), /^- CSV の値：/m);
+});
+
 test("未解決の呼び出しは、理由ごとに 50 件までをレポートに載せ、全件を JSON に書く", () => {
   const calls = Array.from({ length: 53 }, (_, i) => `  x.f${i}();\n`).join("");
   const { results } = runWith({ "a.ts": `export function a(x: any) {\n${calls}}\n` }, definitionOf("unit: a.ts#a"));
@@ -279,6 +299,7 @@ describe("終了コード", () => {
       [["analyze", ...required, "--output-dir="], /引数に値がありません：--output-dir/],
       [["analyze", ...required, "--project-root=x"], /同じ引数がくり返されています：--project-root/],
       [["analyze", ...required, "--exclude=", "--exclude=/a", "--exclude", "[a]"], /除外のパターンが空です[^]*で始まっています[^]*使えない文字/],
+      [["analyze", ...required, "--format", "md,xml"], /知らない出力の形式です：xml/],
       [["analyze", ...required, "--allocation=equal"], /知らない按分方式です：equal[^]*EQUAL_REACH か CALL_COUNT/],
       [["analyze", ...required], /エントリポイント定義を読めません（ENOENT）/],
       [["analyze", "--project-root=none", "--entrypoints", path.join(SHOP, "entrypoints.yaml")], /対象ルートがないか、ディレクトリではありません/],

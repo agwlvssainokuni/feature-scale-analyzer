@@ -18,9 +18,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { InputError, InternalError } from "../src/core/problems.ts";
-import { renderReconciliation, renderUnresolved } from "../src/output/json.ts";
+import { BUCKETS } from "../src/allocation/allocate.ts";
+import type { Allocation, Share } from "../src/allocation/allocate.ts";
+import type { Reconciliation } from "../src/allocation/reconcile.ts";
 import { MarkdownWriter, codeSpan, number, text } from "../src/output/markdown.ts";
+import { renderReconciliation, renderResults, renderUnresolved } from "../src/output/results.ts";
 import { createRunDirectory, formatTime, writeResult } from "../src/output/runDirectory.ts";
+import { renderCsv, renderJson, renderJsonLines } from "../src/output/table.ts";
 import { noLines, noShares } from "../src/core/amounts.ts";
 import { Fraction } from "../src/core/fraction.ts";
 import { problemsOf, temporaryDirectory } from "./helpers.ts";
@@ -74,16 +78,25 @@ test("未解決の呼び出しの JSON は、キーの順を決めて 2 つの�
   );
 });
 
+/** 1 つの機能 F と、基盤の枠だけの按分の結果。 */
+function allocationOf(code: Fraction, more: Partial<Allocation> = {}): Allocation {
+  const lines = { ...noShares(), code };
+  const buckets = Object.fromEntries(BUCKETS.map((bucket) => [bucket, noShares()])) as Allocation["buckets"];
+  const byKind = { DIRECT: noShares(), ALLOCATED: lines, IMPLICIT: noShares() };
+  return { mode: "EQUAL_REACH", shares: [], features: [{ featureId: "F", byKind, total: lines, reachedUnits: 2 }], buckets, platform: [], unreachedFiles: [], totals: { ...noLines(), code: 1 }, ...more };
+}
+
+const unbalanced = (code: Fraction): Reconciliation => ({
+  isBalanced: false,
+  destinations: [{ featureId: "F", bucket: null, shares: { ...noShares(), code } }, { featureId: null, bucket: "NO_UNIT", shares: noShares() }],
+  sum: { ...noShares(), code },
+  difference: { ...noShares(), code: Fraction.of(2, 3) },
+  roundingGaps: [{ kind: "code", shown: 33n, total: 1, difference: 67n }],
+});
+
 test("総量の整合の JSON は、行の数を正確な分数の文字列で書く", () => {
-  const shares = { ...noShares(), code: Fraction.of(1, 3) };
-  const json = renderReconciliation("id", { ...noLines(), code: 1 }, {
-    isBalanced: false,
-    destinations: [{ featureId: "F", bucket: null, shares }, { featureId: null, bucket: "NO_UNIT", shares: noShares() }],
-    sum: shares,
-    difference: { ...noShares(), code: Fraction.of(2, 3) },
-    roundingGaps: [{ kind: "code", shown: 33n, total: 1, difference: 67n }],
-  });
-  assert.deepEqual(JSON.parse(json), {
+  const code = Fraction.of(1, 3);
+  assert.deepEqual(JSON.parse(renderReconciliation("id", allocationOf(code), unbalanced(code))), {
     runId: "id",
     status: "NG",
     grandTotals: { code: 1, comment: 0, blank: 0 },
@@ -93,5 +106,35 @@ test("総量の整合の JSON は、行の数を正確な分数の文字列で�
     ],
     diff: { code: "2/3", comment: "0", blank: "0" },
     displayRoundingNotes: [{ lineClass: "CODE", displayedSum: 0.33, total: 1, diff: 0.67 }],
+  });
+});
+
+describe("計測の結果のデータ", () => {
+  test("分数は文字列で書き、CSV は値を引用して、式と読まれる文字列に ' を付ける", () => {
+    const row = { a: Fraction.of(-1, 3), b: -1, c: null, d: '=1,"2"', e: "x\ny", f: { g: Fraction.of(2) } };
+    assert.equal(renderJsonLines([row, { a: 1 }]), '{"a":"-1/3","b":-1,"c":null,"d":"=1,\\"2\\"","e":"x\\ny","f":{"g":"2"}}\n{"a":1}\n');
+    assert.equal(renderJson([Fraction.of(1, 2)]), '[\n  "1/2"\n]\n');
+    assert.deepEqual(renderCsv(["a", "b", "c", "d", "e"], [row]), { text: 'a,b,c,d,e\n-1/3,-1,,"\'=1,""2""","x\ny"\n', guarded: true });
+    assert.deepEqual([renderJsonLines([]), renderCsv(["a"], [])], ["", { text: "a\n", guarded: false }]);
+  });
+
+  test("選んだ形式のファイルだけを作り、どの形式にも同じ値を書く", () => {
+    const code = Fraction.of(10, 3);
+    const share: Share = { featureId: "F", bucket: null, ruleId: null, relativePath: "+page.ts", signature: "+page.ts#a", kind: "ALLOCATED", scope: "IN_UNIT", lines: { ...noShares(), code } };
+    const allocation = allocationOf(code, { shares: [share, { ...share, featureId: null, bucket: "PLATFORM", ruleId: "ui", kind: null, signature: null, scope: "WHOLE_FILE" }] });
+    const render = (...formats: ("jsonl" | "json" | "csv" | "md")[]) => renderResults("id", allocation, unbalanced(code), formats);
+    assert.deepEqual(render("md"), { files: [], csvGuarded: false });
+    assert.deepEqual(render("jsonl", "json", "csv").files.map((f) => f.name), [...["features", "buckets", "shares"].flatMap((name) => [`result/${name}.jsonl`, `result/${name}.csv`]), "result/result.json"]);
+
+    const { files, csvGuarded } = render("csv");
+    assert.equal(csvGuarded, true);
+    assert.deepEqual([files[0]!.content, files[2]!.content], [
+      "runId,allocationMode,featureId,code,comment,blank,codeDisplay,commentDisplay,blankDisplay,directCode,allocatedCode,implicitCode,reachedUnitCount\nid,EQUAL_REACH,F,10/3,0,0,3.33,0,0,0,10/3,0,2\n",
+      "runId,target,featureId,bucket,signature,relativePath,shareKind,matchedRuleId,code,comment,blank,lineScope\nid,FEATURE,F,,'+page.ts#a,'+page.ts,ALLOCATED,,10/3,0,0,IN_UNIT\nid,BUCKET,,PLATFORM,,'+page.ts,,ui,10/3,0,0,WHOLE_FILE\n",
+    ]);
+    const result = JSON.parse(render("json").files[0]!.content) as Record<string, any>;
+    const lines = render("jsonl").files.map((f) => f.content.trimEnd().split("\n").map((line) => JSON.parse(line) as unknown));
+    assert.deepEqual([result.features, result.buckets, result.shares], lines);
+    assert.deepEqual([result.reconciliation.status, result.features[0].allocatedComment, result.shares[0].relativePath, result.buckets.length], ["NG", "0", "+page.ts", 5]);
   });
 });

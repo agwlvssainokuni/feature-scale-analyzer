@@ -34,8 +34,8 @@ import type { Definition } from "./definition/definition.ts";
 import { loadPlatformRules } from "./definition/platform.ts";
 import type { PlatformRule } from "./definition/platform.ts";
 import type { Options } from "./options.ts";
-import { RECONCILIATION_FILE, UNRESOLVED_FILE, renderReconciliation, renderUnresolved } from "./output/json.ts";
 import { renderReport } from "./output/report.ts";
+import { RECONCILIATION_FILE, UNRESOLVED_FILE, renderReconciliation, renderResults, renderUnresolved } from "./output/results.ts";
 import { createRunDirectory, writeResult } from "./output/runDirectory.ts";
 import type { RunDirectory } from "./output/runDirectory.ts";
 import type { Exclude } from "./project/glob.ts";
@@ -99,10 +99,14 @@ export function analyze(options: Options, env: Environment, onCreate: (directory
   warnAboutPlatform(allocation.platform, env);
   const reconciliation = reconcile(allocation);
   const { runId } = directory;
-  writeResult(directory, "report.md", renderReport({ runId, startedAt, definition, scan, files, graph, entryWarnings, coverage, allocation, reconciliation }));
+  const { files: results, csvGuarded } = renderResults(runId, allocation, reconciliation, options.formats);
+  for (const { name, content } of results) writeResult(directory, name, content);
+  if (options.formats.includes("md")) {
+    writeResult(directory, "report.md", renderReport({ runId, startedAt, definition, scan, files, graph, entryWarnings, coverage, allocation, reconciliation, csvGuarded }));
+  }
   writeResult(directory, UNRESOLVED_FILE, renderUnresolved(graph.unresolved));
   // 最後に書く。これがあれば、結果がすべて書けている。
-  writeResult(directory, RECONCILIATION_FILE, renderReconciliation(runId, allocation.totals, reconciliation));
+  writeResult(directory, RECONCILIATION_FILE, renderReconciliation(runId, allocation, reconciliation));
 
   const { isBalanced, difference } = reconciliation;
   env.stdout(`按分と出力が終わりました（総量の整合 ${isBalanced ? "OK" : "NG"}）\n`);

@@ -7,10 +7,11 @@
 schemaVersion: "1.0"
 features:
   - featureId: DEFINITION
-    description: 引数とエントリポイント定義を読む
+    description: 引数と、エントリポイント定義・基盤コード定義を読む
     entrypoints:
       - unit: src/options.ts#parseOptions
       - unit: src/definition/definition.ts#loadDefinition
+      - unit: src/definition/platform.ts#loadPlatformRules
   - featureId: MEASURE
     description: 対象のファイルを決め、行を分類して単位に帰属させる
     entrypoints:
@@ -40,13 +41,14 @@ features:
       - unit: src/allocation/allocate.ts#allocate
       - unit: src/allocation/reconcile.ts#reconcile
   - featureId: OUTPUT
-    description: 実行のディレクトリを作り、レポートと JSON を書く
+    description: 実行のディレクトリを作り、レポートと結果のデータを書く
     entrypoints:
       - unit: src/output/runDirectory.ts#createRunDirectory
       - unit: src/output/runDirectory.ts#writeResult
       - unit: src/output/report.ts#renderReport
-      - unit: src/output/json.ts#renderUnresolved
-      - unit: src/output/json.ts#renderReconciliation
+      - unit: src/output/results.ts#renderResults
+      - unit: src/output/results.ts#renderUnresolved
+      - unit: src/output/results.ts#renderReconciliation
 excludes:
   - scripts/**
   - test/**

@@ -59,7 +59,7 @@ Node.js 24 以上で動きます。ビルドした `dist/fsa.mjs` は、`typescr
 ```
 npm ci
 npm run build
-node dist/fsa.mjs analyze --project-root <対象ルート> --entrypoints <定義> [--platform <基盤の定義>] [--output-dir <出力先>] [--allocation <按分方式>] [--exclude <glob>]...
+node dist/fsa.mjs analyze --project-root <対象ルート> --entrypoints <定義> [--platform <基盤の定義>] [--output-dir <出力先>] [--format <形式>] [--allocation <按分方式>] [--exclude <glob>]...
 ```
 
 | 引数 | 必須 | 意味 |
@@ -68,6 +68,7 @@ node dist/fsa.mjs analyze --project-root <対象ルート> --entrypoints <定義
 | `--entrypoints` | ○ | エントリポイント定義（[4 章](#4-エントリポイント定義)） |
 | `--platform` | | 基盤コード定義の YAML・JSON・CSV（[4.1](#41-基盤コード定義)） |
 | `--output-dir` | | 出力先。既定は `./fsa-out` |
+| `--format` | | 出力の形式（[11 章](#11-出力)）。`jsonl`・`json`・`csv`・`md` をカンマで並べる。既定は `jsonl,csv,md` |
 | `--allocation` | | 按分の方式（[10.4](#104-按分の方式)）。`EQUAL_REACH`（既定）か `CALL_COUNT` |
 | `--exclude` | | 計測から外すファイルの glob（[5.3](#53-除外)）。何度でも書ける |
 | `--help`・`-h` | | 使い方を表示して終わる |
@@ -402,12 +403,17 @@ code・comment・blank のそれぞれで、次の式が正確な分数で成り
 
 出力先に、実行ごとに新しいディレクトリを作ります。既にあるものには書きません。
 
-```
-<出力先>/<実行 ID>/
-  report.md
-  result/unresolved.json
-  result/reconciliation.json
-```
+`<出力先>/<実行 ID>/` の中は次のとおりです。
+
+| ファイル | 中身 | 形式 |
+| --- | --- | --- |
+| `report.md` | 人が読むレポート（[11.1](#111-reportmd)） | `md` |
+| `result/features.jsonl`・`.csv` | 機能ごとの規模（[11.2](#112-結果のデータ)） | `jsonl`・`csv` |
+| `result/buckets.jsonl`・`.csv` | 枠ごとの行数 | `jsonl`・`csv` |
+| `result/shares.jsonl`・`.csv` | 明細。ファイルと単位ごとの、行き先と行数 | `jsonl`・`csv` |
+| `result/result.json` | 上の 3 つと整合の結果を 1 つにしたもの | `json` |
+| `result/unresolved.json` | 未解決の呼び出しの全件（[11.3](#113-resultunresolvedjson)） | いつも書く |
+| `result/reconciliation.json` | 総量の整合の結果（[11.4](#114-resultreconciliationjson)） | いつも書く |
 
 実行 ID は `<開始時刻（UTC）>-<8 桁の 16 進の乱数>` です（例：`20261205T100000Z-1a2b3c00`）。ファイルは UTF-8（BOM なし）・LF です。`reconciliation.json` は最後に書くので、これがあれば結果はすべて書けています。
 
@@ -441,7 +447,29 @@ code・comment・blank のそれぞれで、次の式が正確な分数で成り
 - 機能に割り当てていない画面だけが使うコード。
 - 呼び出し先を決められなかったところの先のコード。
 
-### 11.2 `result/unresolved.json`
+### 11.2 結果のデータ
+
+ファイルの名前と項目は、Java 版とできるだけそろえています。すべてのレコードに `runId` があり、`shares` 以外には `allocationMode` があります。
+
+| ファイル | 項目 |
+| --- | --- |
+| `features` | `featureId`、行数、`directCode`（直接到達）・`allocatedCode`（按分で受け取った分）・`implicitCode`（暗黙の紐づけ）、`reachedUnitCount`（到達した単位の数）。jsonl と json には、内訳の `directComment`・`directBlank` などもある |
+| `buckets` | `bucket`（`PLATFORM`・`UNREACHED`・`NO_UNIT`・`UNATTRIBUTED`・`UNPARSED`）、行数 |
+| `shares` | `target`（`FEATURE`・`BUCKET`）、`featureId`、`bucket`、`signature`、`relativePath`、`shareKind`（`DIRECT`・`ALLOCATED`・`IMPLICIT`）、`matchedRuleId`（基盤の規則）、行数、`lineScope` |
+
+- `code`・`comment`・`blank` は、`"323/8"` のような既約分数か整数の文字列で、正確な値です。`features` と `buckets` の `codeDisplay` などは、小数第 2 位で四捨五入した数です。
+- 0 行の明細は書きません。明細を行き先ごとに足すと、`features` と `buckets` の値に一致します。
+- csv では、`=`・`+`・`-`・`@`・タブなどで始まる文字列の先頭に `'` を付けます。表計算ソフトで式として動かないようにするためです。付けた値があれば `report.md` に書きます。
+
+| `lineScope` | 行のあるところ |
+| --- | --- |
+| `IN_UNIT` | 単位の中。`signature` は単位のシグネチャ |
+| `IN_DECLARATION` | 単位のないファイルの宣言か文言（[10.2](#102-単位のないファイル)）。`signature` は `<相対パス>#<宣言の名前>` |
+| `OUTSIDE_UNIT` | 単位と宣言の外 |
+| `UNATTRIBUTED` | 未帰属 |
+| `WHOLE_FILE` | ファイルの全体。解析不可か、基盤の `file` の規則に当たったもの |
+
+### 11.3 `result/unresolved.json`
 
 未解決の呼び出しの全件の配列です。0 件なら `[]` です。相対パス・行・列の順に並びます。
 
@@ -453,7 +481,7 @@ code・comment・blank のそれぞれで、次の式が正確な分数で成り
 | `caller` | 呼び出し元のシグネチャ |
 | `expression` | 式の文。字句の間の空白・改行・コメントは 1 つの空白にまとめ、200 文字を超える分は `…` で切る |
 
-### 11.3 `result/reconciliation.json`
+### 11.4 `result/reconciliation.json`
 
 | キー | 内容 |
 | --- | --- |
@@ -508,7 +536,7 @@ code・comment・blank のそれぞれで、次の式が正確な分数で成り
 | `src/analysis/names.ts`・`declarationLines.ts` | 名前の索引と、単位のないファイルの宣言・文言を使う単位 | 10.2 |
 | `src/reach/` | 起点、到達、ルートの割り当ての確かめ | 9・12 |
 | `src/allocation/` | 按分、基盤の規則の当てはめ、総量の整合 | 10 |
-| `src/output/` | 実行のディレクトリ、`report.md`、JSON | 11 |
+| `src/output/` | 実行のディレクトリ、`report.md`、結果のデータ | 11 |
 | `src/compiler/` | TypeScript 7 のコンパイラとの接点 | |
 | `src/core/` | 分数、行の数、表示の加工、入力の誤り | |
 | `src/types/node-shim.d.ts` | 使う Node.js の API の型 | |

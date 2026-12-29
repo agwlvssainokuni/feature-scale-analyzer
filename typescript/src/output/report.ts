@@ -33,8 +33,8 @@ import type { RouteCoverage } from "../reach/coverage.ts";
 import { describeEntryWarning } from "../reach/entrypoints.ts";
 import type { EntryWarning } from "../reach/entrypoints.ts";
 import type { MeasuredFile } from "../source/codebase.ts";
-import { UNRESOLVED_FILE } from "./json.ts";
 import { MarkdownWriter, codeSpan, number, text } from "./markdown.ts";
+import { UNRESOLVED_FILE } from "./results.ts";
 import { formatTime } from "./runDirectory.ts";
 
 /** ツールの版。結果の数え方が変わったことを、レポートから分かるようにする。 */
@@ -55,6 +55,8 @@ export interface RunResult {
   coverage: RouteCoverage;
   allocation: Allocation;
   reconciliation: Reconciliation;
+  /** 式と読まれないように、先頭に `'` を付けた CSV の値があったか。 */
+  csvGuarded: boolean;
 }
 
 const BUCKET_NAMES: Readonly<Record<Bucket, string>> = {
@@ -265,7 +267,7 @@ function writeUnresolved(out: MarkdownWriter, unresolved: readonly UnresolvedCal
   }
 }
 
-function writeMethod(out: MarkdownWriter, { allocation: { mode }, graph, scan: { globUses, followedConfigs, warnings } }: RunResult): void {
+function writeMethod(out: MarkdownWriter, { allocation: { mode }, csvGuarded, graph, scan: { globUses, followedConfigs, warnings } }: RunResult): void {
   out.heading(2, "6. 算出方法");
   const items: (string | string[])[] = [
     "行の分類：物理行（LF・CRLF・CR で区切る）を、コメントの外に空白でない文字があれば code、コメントの中にだけあれば comment、どちらもなければ blank とします。文字列・テンプレートリテラル・正規表現・JSX のテキストの中の `//` はコメントとみなしません。",
@@ -280,6 +282,7 @@ function writeMethod(out: MarkdownWriter, { allocation: { mode }, graph, scan: {
     `外部の呼び出し（対象のファイルの外の宣言か、単位でないものの呼び出し）：${graph.externalCalls} 件（到達にも未解決にも使いません）`,
   ];
 
+  if (csvGuarded) items.push("CSV の値：表計算ソフトで式として動かないように、`=`・`+`・`-`・`@` などで始まる文字列の先頭に `'` を付けました。");
   const [main] = followedConfigs;
   if (main) {
     items.push(
