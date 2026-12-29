@@ -18,6 +18,7 @@ package cherry.fsa.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -61,8 +62,9 @@ class CommandLineTest {
         StringWriter errText = new StringWriter();
         Console console = new Console(new PrintWriter(outText), new PrintWriter(errText));
         int code = new FsaCommandLine(console, new Environment(work, CLOCK, random)).run(args);
-        out = outText.toString();
-        err = errText.toString();
+        // 画面には OS の改行で書くので、比べられるように LF にそろえる
+        out = outText.toString().replace(System.lineSeparator(), "\n");
+        err = errText.toString().replace(System.lineSeparator(), "\n");
         return code;
     }
 
@@ -96,15 +98,21 @@ class CommandLineTest {
         Map<String, String> result = new TreeMap<>();
         try (Stream<Path> tree = Files.walk(directory)) {
             for (Path file : tree.filter(Files::isRegularFile).toList()) {
+                String text =
+                        Files.readString(file).replace(directory.getFileName().toString(), "<実行ID>");
                 result.put(
-                        directory.relativize(file).toString(),
-                        Files.readString(file)
-                                .replace(directory.getFileName().toString(), "<実行ID>")
-                                .replace(SHOP.toString(), "<shop>")
-                                .replace(work.toString(), "<work>"));
+                        directory.relativize(file).toString().replace(File.separator, "/"),
+                        withName(withName(text, SHOP, "<shop>"), work, "<work>"));
             }
         }
         return result;
+    }
+
+    /** 場所を名前に置き換える。Windows の区切り（JSON の中では 2 つ続く）も / にそろえる。 */
+    private static String withName(String text, Path place, String name) {
+        return text.replace(place.toString().replace("\\", "\\\\"), name)
+                .replace(place.toString(), name)
+                .replaceAll(name + "\\\\{1,2}", name + "/");
     }
 
     private static String expected(String name) throws IOException {
