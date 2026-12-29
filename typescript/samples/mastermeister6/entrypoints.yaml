@@ -1,0 +1,85 @@
+# mastermeister6 の frontend のエントリポイント定義。
+#
+# - 解析の対象ルート：<mastermeister6>/frontend（fsa analyze の --project-root）。
+# - 出どころ：src/app/routes.tsx のルート定義（画面 22 件）。
+# - 画面の枠（Shell・SignedIn と、/admin の AdminOnly）と、どの機能のものでもない * の NotFoundPage・CrashPage は起点にしない（未到達に入る）。
+#   パスのある /admin と * は ignoredRoutes に書き、割り当て漏れの警告から外す。
+schemaVersion: "1.0"
+features:
+  - featureId: auth
+    description: 認証（ログイン・ログアウト）
+    entrypoints:
+      - route: /login
+      - route: /logout
+  - featureId: registration
+    description: 利用者の登録
+    entrypoints:
+      - route: /register
+  - featureId: passwordreset
+    description: パスワードの再設定（申し込み・再設定）
+    entrypoints:
+      - route: /password-reset/request
+      - route: /password-reset
+  - featureId: home
+    description: ホーム
+    entrypoints:
+      - route: /
+  - featureId: preferences
+    description: 個人の設定・パスワードの変更
+    entrypoints:
+      - route: /me/preferences
+      - route: /me/password
+  - featureId: tables
+    description: 業務データ（テーブルの一覧・レコード・構造）
+    entrypoints:
+      - route: /c/:connectionId/data
+      - route: /c/:connectionId/data/table
+      - route: /c/:connectionId/data/structure
+  - featureId: query
+    description: クエリ（作成と実行・保存したクエリ・履歴）
+    entrypoints:
+      - route: /c/:connectionId/query
+      - route: /c/:connectionId/saved-queries
+      - route: /c/:connectionId/history
+  - featureId: useradmin
+    description: 利用者の管理
+    entrypoints:
+      - route: /admin/users
+  - featureId: invitation
+    description: 招待の管理
+    entrypoints:
+      - route: /admin/invitations
+  - featureId: groupadmin
+    description: グループの管理
+    entrypoints:
+      - route: /admin/groups
+  - featureId: connection
+    description: 接続の管理
+    entrypoints:
+      - route: /admin/connections
+  - featureId: customization
+    description: カスタマイズの管理
+    entrypoints:
+      - route: /admin/customization
+  - featureId: permission
+    description: 権限の管理
+    entrypoints:
+      - route: /admin/permissions
+  - featureId: audit
+    description: 監査ログ
+    entrypoints:
+      - route: /admin/audit
+  - featureId: appearance
+    description: 外観の管理
+    entrypoints:
+      - route: /admin/appearance
+# わざとどの機能にも割り当てないルート（画面の枠と、見つからないときの画面）
+ignoredRoutes:
+  - /admin
+  - "*"
+# 計測から外すファイル（対象ルートからの相対パス）
+excludes:
+  - e2e/**
+  - vite.config.ts
+  - playwright.config.ts
+  - src/test/**

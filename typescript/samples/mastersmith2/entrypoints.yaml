@@ -1,0 +1,70 @@
+# mastersmith2 の frontend のエントリポイント定義。
+#
+# - 解析の対象ルート：<mastersmith2>/frontend（fsa analyze の --project-root）。unit の相対パスはここからの相対。
+# - 出どころ：src/features/*/registration.ts の機能の登録 11 件。登録の featureId ごとに 1 機能とし、登録が
+#   lazy(() => import('./X').then((module) => ({ default: module.X }))) で読み込む画面の関数 X を起点にする。
+# - このアプリはルートを実行のときに組み立てるので、route では書けない。
+schemaVersion: "1.0"
+features:
+  - featureId: auth
+    description: 認証（ログイン・ログアウト）
+    entrypoints:
+      - unit: src/features/auth/LoginPage.tsx#LoginPage
+      - unit: src/features/auth/LogoutPage.tsx#LogoutPage
+  - featureId: dsl
+    description: DSL の管理
+    entrypoints:
+      - unit: src/features/dsl/DslAdminPage.tsx#DslAdminPage
+  - featureId: groupadmin
+    description: グループの管理
+    entrypoints:
+      - unit: src/features/groupadmin/GroupListPage.tsx#GroupListPage
+      - unit: src/features/groupadmin/GroupDetailPage.tsx#GroupDetailPage
+  - featureId: invitation
+    description: 招待の管理
+    entrypoints:
+      - unit: src/features/invitation/InvitationAdminPage.tsx#InvitationAdminPage
+  - featureId: mypermissions
+    description: 自分の権限
+    entrypoints:
+      - unit: src/features/mypermissions/MyPermissionsPage.tsx#MyPermissionsPage
+  - featureId: preferences
+    description: 個人の設定・パスワードの変更
+    entrypoints:
+      - unit: src/features/preferences/PreferencesPage.tsx#PreferencesPage
+      - unit: src/features/preferences/PasswordChangePage.tsx#PasswordChangePage
+  - featureId: registration
+    description: 利用者の登録
+    entrypoints:
+      - unit: src/features/registration/RegistrationPage.tsx#RegistrationPage
+  - featureId: roleadmin
+    description: ロールの管理（一覧・詳細。詳細と割り当ての 2 つのルートが同じ RoleDetailPage を使う）
+    entrypoints:
+      - unit: src/features/roleadmin/RoleListPage.tsx#RoleListPage
+      - unit: src/features/roleadmin/RoleDetailPage.tsx#RoleDetailPage
+  - featureId: roletransfer
+    description: ロールの移譲
+    entrypoints:
+      - unit: src/features/roletransfer/RoleTransferPage.tsx#RoleTransferPage
+  - featureId: tables
+    description: 業務データ（一覧・詳細・新規と編集。新規と編集の 2 つのルートが同じ BusinessDataFormPage を使う）
+    entrypoints:
+      - unit: src/features/tables/BusinessDataListPage.tsx#BusinessDataListPage
+      - unit: src/features/tables/BusinessDataDetailPage.tsx#BusinessDataDetailPage
+      - unit: src/features/tables/BusinessDataFormPage.tsx#BusinessDataFormPage
+  - featureId: useradmin
+    description: 利用者の管理
+    entrypoints:
+      - unit: src/features/useradmin/UserAdminPage.tsx#UserAdminPage
+# わざとどの機能にも割り当てないルート（src/main.tsx の、アプリ全体を描く * のルート）
+ignoredRoutes:
+  - "*"
+# 計測から外すファイル（対象ルートからの相対パス）
+excludes:
+  - e2e/**
+  - vite.config.ts
+  - vitest.config.ts
+  - vitest.setup.ts
+  - playwright.config.ts
+  - playwright-secret-check-reporter.ts
+  - src/**/testing/**
