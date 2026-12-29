@@ -605,6 +605,6 @@ node dist/fsa.mjs suggest-entrypoints --project-root <対象ルート> [--output
 | `src/compiler/` | TypeScript 7 のコンパイラとの接点 | |
 | `src/core/` | 分数、行の数、表示の加工、入力の誤り | |
 | `src/types/node-shim.d.ts` | 使う Node.js の API の型 | |
-| `scripts/build.ts` | 1 つのファイル `dist/fsa.mjs` へのビルド | 3 |
+| `vite.config.ts` | 1 つのファイル `dist/fsa.mjs` へのビルド | 3 |
 
-実行のときの依存は `typescript` だけです。構文の解析と型の解決は、`typescript` が持つ OS ごとの実行ファイル（`tsc`）を子プロセスとして動かして行います。`yaml` は、ビルドのときに `esbuild` で `fsa.mjs` に含めます。型の確かめは `npm run typecheck`、テストは `npm test` で行います。
+実行のときの依存は `typescript` だけです。構文の解析と型の解決は、`typescript` が持つ OS ごとの実行ファイル（`tsc`）を子プロセスとして動かして行います。`yaml` は、ビルドのときに Vite で `fsa.mjs` に含めます。型の確かめは `npm run typecheck`、テストは `npm test` で行います。

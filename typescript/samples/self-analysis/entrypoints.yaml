@@ -60,5 +60,5 @@ features:
       - unit: src/suggest/candidates.ts#findCandidates
       - unit: src/suggest/template.ts#renderTemplate
 excludes:
-  - scripts/**
   - test/**
+  - vite.config.ts

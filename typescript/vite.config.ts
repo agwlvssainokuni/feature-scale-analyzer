@@ -13,18 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/**
- * ソースと yaml を、node で動く 1 つのファイル（fsa.mjs）にまとめる。
- * typescript は OS ごとの実行ファイルを使うので含めない。動かすときに node_modules から読む。
- *
- * 使い方：node scripts/build.ts [出力先]（既定は dist）
- */
-import { buildSync } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
+import { defineConfig } from "vite";
 
-const root = path.dirname(import.meta.dirname);
-const output = path.resolve(process.argv[2] ?? path.join(root, "dist"));
+const root = import.meta.dirname;
+const PROGRAM = "fsa.mjs";
 
 const comment = (text: string): string => `/*\n${text.trim().replace(/^/gm, " * ").replace(/ +$/gm, "")}\n */`;
 
@@ -32,21 +26,30 @@ const banner = [
   comment(`Copyright 2026 agwlvssainokuni\n\nLicensed under the Apache License, Version 2.0.\nhttp://www.apache.org/licenses/LICENSE-2.0`),
   // 含めたライブラリの条件に従い、著作権の表示を付ける。
   comment(`yaml (https://eemeli.org/yaml/)\n\n${fs.readFileSync(path.join(root, "node_modules/yaml/LICENSE"), "utf8")}`),
-  // yaml の Node.js 用のコードは CommonJS で、require を使う。
-  'import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);',
 ].join("\n");
 
-buildSync({
-  absWorkingDir: root,
-  entryPoints: ["src/cli.ts"],
-  outfile: path.join(output, "fsa.mjs"),
-  bundle: true,
-  external: ["typescript"],
-  platform: "node",
-  format: "esm",
-  target: "node24",
-  charset: "utf8",
-  banner: { js: banner },
-  logLevel: "warning",
+/**
+ * ソースと yaml を、node で動く 1 つのファイル（dist/fsa.mjs）にまとめる。
+ * typescript は OS ごとの実行ファイルを使うので含めない。動かすときに node_modules から読む。
+ */
+export default defineConfig({
+  root,
+  plugins: [
+    {
+      name: "license-and-mode",
+      generateBundle() {
+        this.emitFile({ type: "asset", fileName: "LICENSE", source: fs.readFileSync(path.join(root, "../LICENSE")) });
+      },
+      // 1 行目の #! で、直に起動できるようにする。
+      writeBundle({ dir }) {
+        fs.chmodSync(path.join(dir!, PROGRAM), 0o755);
+      },
+    },
+  ],
+  ssr: { external: ["typescript"], noExternal: true },
+  build: {
+    ssr: "src/cli.ts",
+    target: "node24",
+    rolldownOptions: { output: { entryFileNames: PROGRAM, banner } },
+  },
 });
-fs.writeFileSync(path.join(output, "LICENSE"), fs.readFileSync(path.join(root, "../LICENSE")));

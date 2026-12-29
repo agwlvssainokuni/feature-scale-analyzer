@@ -40,7 +40,8 @@ function reportOf(program: string): string {
 
 test("ビルドした 1 つのファイルは、typescript だけがあれば、ソースと同じ結果になる", () => {
   const directory = temporaryDirectory();
-  node(path.join(ROOT, "scripts/build.ts"), path.join(directory, "dist"));
+  // 出力先が別なので、手元で npm run build が動いている間でも止めない（--bypass-lock）。
+  node(path.join(ROOT, "node_modules/vite/bin/vite.js"), "build", ROOT, "--config", path.join(ROOT, "vite.config.ts"), "--outDir", path.join(directory, "dist"), "--bypass-lock");
   assert.deepEqual(fs.readdirSync(path.join(directory, "dist")).sort(), ["LICENSE", "fsa.mjs"]);
   fs.mkdirSync(path.join(directory, "node_modules"));
   fs.symlinkSync(path.join(ROOT, "node_modules/typescript"), path.join(directory, "node_modules/typescript"));

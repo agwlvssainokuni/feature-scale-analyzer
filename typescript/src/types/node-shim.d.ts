@@ -29,6 +29,7 @@ declare module "node:fs" {
     /** `wx` は、同じ名前のファイルがあれば失敗する。 */
     flag?: "w" | "wx";
   }
+  export function chmodSync(path: string, mode: number): void;
   export function existsSync(path: string): boolean;
   export function mkdirSync(path: string, options?: { recursive?: boolean }): string | undefined;
   export function mkdtempSync(prefix: string): string;
