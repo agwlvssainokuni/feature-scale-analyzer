@@ -1,0 +1,14 @@
+# 付属の小さなアプリ（受注と顧客の一覧）のエントリポイント定義。
+schemaVersion: "1.0"
+features:
+  - featureId: ORDERS
+    description: 受注の一覧と CSV の出力
+    entrypoints:
+      - route: /orders
+      - unit: src/lib/csv.ts#toCsv
+  - featureId: CUSTOMERS
+    description: 顧客の一覧
+    entrypoints:
+      - route: /customers
+ignoredRoutes:
+  - "*"
