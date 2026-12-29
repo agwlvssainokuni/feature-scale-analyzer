@@ -52,7 +52,9 @@ springBoot {
     mainClass = "cherry.fsa.cli.Main"
 }
 
+// 名前は TypeScript 版の fsa.mjs にそろえる。版は fsa --version で分かる
 tasks.bootJar {
+    archiveFileName = "fsa.jar"
     includeTools = false
     from(rootProject.file("../LICENSE")) {
         into("META-INF")
