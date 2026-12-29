@@ -1,0 +1,140 @@
+# mastermeister6 の backend のエントリポイント定義。
+#
+# - 解析の対象ルート：<mastermeister6>/backend（fsa analyze の --project-root）。
+# - 機能の分け方は、画面の定義（typescript/samples/mastermeister6/entrypoints.yaml）と同じ。結果を機能 ID で並べられる。
+# - 出どころ：fsa suggest-entrypoints が拾った候補 86 件。API は、主に使う画面の機能に 1 つずつ割り当てる。
+#   エラーの画面（common.error.ErrorPageController）は、どの機能のものでもなく、基盤の枠に入るので書かない。
+# - 依存 JAR を --classpath に渡す（bootWar で作った WAR の WEB-INF/lib と WEB-INF/lib-provided を取り出すなど）。
+#   渡さないと、たどれない呼び出しが増え、未到達が大きく増える。
+schemaVersion: "1.0"
+features:
+  - featureId: auth
+    description: 認証（ログイン・ログアウト）
+    entrypoints:
+      - method: cherry.mastermeister.auth.AuthController#login
+      - method: cherry.mastermeister.auth.AuthController#logout
+      - method: cherry.mastermeister.auth.AuthController#refresh
+      - method: cherry.mastermeister.auth.InitialAdminRunner#run
+  - featureId: registration
+    description: 利用者の登録
+    entrypoints:
+      - method: cherry.mastermeister.account.PublicAccountController#verifyRegistration
+      - method: cherry.mastermeister.account.PublicAccountController#completeRegistration
+  - featureId: passwordreset
+    description: パスワードの再設定（申し込み・再設定）
+    entrypoints:
+      - method: cherry.mastermeister.account.PublicAccountController#requestReset
+      - method: cherry.mastermeister.account.PublicAccountController#verifyReset
+      - method: cherry.mastermeister.account.PublicAccountController#completeReset
+  - featureId: home
+    description: ホーム
+    entrypoints:
+      - method: cherry.mastermeister.record.RecordController#connections
+  - featureId: preferences
+    description: 個人の設定・パスワードの変更
+    entrypoints:
+      - method: cherry.mastermeister.account.MyAccountController#get
+      - method: cherry.mastermeister.account.MyAccountController#update
+      - method: cherry.mastermeister.account.MyAccountController#changePassword
+  - featureId: tables
+    description: 業務データ（テーブルの一覧・レコード・構造）
+    entrypoints:
+      - method: cherry.mastermeister.record.RecordController#tables
+      - method: cherry.mastermeister.record.RecordController#structure
+      - method: cherry.mastermeister.record.RecordController#definition
+      - method: cherry.mastermeister.record.RecordController#search
+      - method: cherry.mastermeister.record.RecordController#get
+      - method: cherry.mastermeister.record.RecordController#apply
+      - method: cherry.mastermeister.record.RecordController#references
+      - method: cherry.mastermeister.record.RecordFileController#export
+      - method: cherry.mastermeister.record.RecordFileController#importCsv
+  - featureId: query
+    description: クエリ（作成と実行・保存したクエリ・履歴）
+    entrypoints:
+      - method: cherry.mastermeister.record.RecordController#schemas
+      - method: cherry.mastermeister.query.QueryBuilderController#tables
+      - method: cherry.mastermeister.query.QueryBuilderController#build
+      - method: cherry.mastermeister.query.QueryBuilderController#parse
+      - method: cherry.mastermeister.query.QueryController#inspect
+      - method: cherry.mastermeister.query.QueryController#run
+      - method: cherry.mastermeister.query.QueryController#rows
+      - method: cherry.mastermeister.query.QueryController#export
+      - method: cherry.mastermeister.query.SavedQueryController#search
+      - method: cherry.mastermeister.query.SavedQueryController#get
+      - method: cherry.mastermeister.query.SavedQueryController#create
+      - method: cherry.mastermeister.query.SavedQueryController#update
+      - method: cherry.mastermeister.query.SavedQueryController#retire
+      - method: cherry.mastermeister.query.SavedQueryController#restore
+      - method: cherry.mastermeister.query.QueryHistoryController#options
+      - method: cherry.mastermeister.query.QueryHistoryController#search
+      - method: cherry.mastermeister.query.QueryHistoryController#get
+  - featureId: useradmin
+    description: 利用者の管理
+    entrypoints:
+      - method: cherry.mastermeister.account.UserAdminController#list
+      - method: cherry.mastermeister.account.UserAdminController#update
+      - method: cherry.mastermeister.account.UserAdminController#suspend
+      - method: cherry.mastermeister.account.UserAdminController#resume
+      - method: cherry.mastermeister.account.UserAdminController#grantAdmin
+      - method: cherry.mastermeister.account.UserAdminController#revokeAdmin
+      - method: cherry.mastermeister.account.UserAdminController#resetLoginFailures
+  - featureId: invitation
+    description: 招待の管理
+    entrypoints:
+      - method: cherry.mastermeister.account.InvitationAdminController#list
+      - method: cherry.mastermeister.account.InvitationAdminController#invite
+      - method: cherry.mastermeister.account.InvitationAdminController#resend
+      - method: cherry.mastermeister.account.InvitationAdminController#cancel
+  - featureId: groupadmin
+    description: グループの管理
+    entrypoints:
+      - method: cherry.mastermeister.permission.GroupAdminController#list
+      - method: cherry.mastermeister.permission.GroupAdminController#create
+      - method: cherry.mastermeister.permission.GroupAdminController#rename
+      - method: cherry.mastermeister.permission.GroupAdminController#delete
+      - method: cherry.mastermeister.permission.GroupAdminController#members
+      - method: cherry.mastermeister.permission.GroupAdminController#addMembers
+      - method: cherry.mastermeister.permission.GroupAdminController#removeMember
+  - featureId: connection
+    description: 接続の管理
+    entrypoints:
+      - method: cherry.mastermeister.connection.ConnectionAdminController#options
+      - method: cherry.mastermeister.connection.ConnectionAdminController#list
+      - method: cherry.mastermeister.connection.ConnectionAdminController#create
+      - method: cherry.mastermeister.connection.ConnectionAdminController#update
+      - method: cherry.mastermeister.connection.ConnectionAdminController#test
+      - method: cherry.mastermeister.connection.ConnectionAdminController#activate
+      - method: cherry.mastermeister.connection.ConnectionAdminController#deactivate
+      - method: cherry.mastermeister.connection.ConnectionAdminController#importSchema
+      - method: cherry.mastermeister.connection.ConnectionAdminController#reencrypt
+  - featureId: customization
+    description: カスタマイズの管理
+    entrypoints:
+      - method: cherry.mastermeister.customization.CustomizationAdminController#list
+      - method: cherry.mastermeister.customization.CustomizationAdminController#tables
+      - method: cherry.mastermeister.customization.CustomizationAdminController#template
+      - method: cherry.mastermeister.customization.CustomizationAdminController#export
+      - method: cherry.mastermeister.customization.CustomizationAdminController#preview
+      - method: cherry.mastermeister.customization.CustomizationAdminController#replaceAll
+  - featureId: permission
+    description: 権限の管理
+    entrypoints:
+      - method: cherry.mastermeister.permission.PermissionAdminController#subjects
+      - method: cherry.mastermeister.permission.PermissionAdminController#tree
+      - method: cherry.mastermeister.permission.PermissionAdminController#change
+      - method: cherry.mastermeister.permission.PermissionAdminController#export
+      - method: cherry.mastermeister.permission.PermissionAdminController#previewImport
+      - method: cherry.mastermeister.permission.PermissionAdminController#replaceAll
+      - method: cherry.mastermeister.permission.PermissionAdminController#orphans
+      - method: cherry.mastermeister.permission.PermissionAdminController#deleteOrphans
+  - featureId: audit
+    description: 監査ログ
+    entrypoints:
+      - method: cherry.mastermeister.auditview.AuditAdminController#options
+      - method: cherry.mastermeister.auditview.AuditAdminController#search
+      - method: cherry.mastermeister.auditview.AuditAdminController#get
+  - featureId: appearance
+    description: 外観の管理
+    entrypoints:
+      - method: cherry.mastermeister.account.PublicSettingsController#get
+      - method: cherry.mastermeister.appearance.AppearanceAdminController#change

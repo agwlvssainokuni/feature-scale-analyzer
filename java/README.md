@@ -87,7 +87,17 @@ fsa analyze \
 
 終了コードは、0 が正常、1 が入力の誤り、2 が総量の不一致、3 が内部エラーです。
 
-このツール自身を測る定義の例が [`samples/self-analysis/`](samples/self-analysis/) にあります。
+### 定義の例
+
+[`samples/`](samples/) にあります。
+
+| 見本 | 測るもの |
+|---|---|
+| `shop` | 付属の小さなアプリ。ソースも入っている |
+| `mastermeister6`・`mastersmith3` | 実際のアプリのサーバー。定義だけで、ソースは別のリポジトリ。機能 ID は、画面を測る TypeScript 版の見本と同じ |
+| `self-analysis` | このツール自身 |
+
+自分自身は次のように測れます。
 
 ```sh
 ./gradlew bootJar selfAnalysisClasspath

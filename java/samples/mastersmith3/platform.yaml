@@ -1,0 +1,9 @@
+# mastersmith3 の backend の基盤コード定義。起動と設定のクラス、どの機能も使う common パッケージ
+schemaVersion: "1.0"
+rules:
+  - id: application
+    class: { fqcn: cherry.mastersmith.MasterSmithApplication }
+  - id: common
+    class: { package: cherry.mastersmith.common }
+  - id: configuration
+    class: { annotation: org.springframework.context.annotation.Configuration }

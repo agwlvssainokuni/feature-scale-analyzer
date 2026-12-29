@@ -1,0 +1,134 @@
+# mastersmith3 の backend のエントリポイント定義。
+#
+# - 解析の対象ルート：<mastersmith3>/backend（fsa analyze の --project-root）。
+# - 機能の分け方は、画面の定義（typescript/samples/mastersmith3/entrypoints.yaml）と同じ。結果を機能 ID で並べられる。
+# - 出どころ：fsa suggest-entrypoints が拾った候補 78 件。API は、主に使う画面の機能に 1 つずつ割り当てる。
+#   エラーの画面（common.error.ErrorPageController）は、どの機能のものでもなく、基盤の枠に入るので書かない。
+#   画面のない処理（起動時と定期実行）は、扱うデータの機能に入れる。
+# - 依存 JAR を --classpath に渡す（bootWar で作った WAR の WEB-INF/lib と WEB-INF/lib-provided を取り出すなど）。
+#   渡さないと、たどれない呼び出しが増え、未到達が大きく増える。
+# - cherry.mastersmith.target パッケージは、既定の除外（**/target/**）に当たるので、計測に入らない。
+schemaVersion: "1.0"
+features:
+  - featureId: auth
+    description: 認証（ログイン・ログアウト）
+    entrypoints:
+      - method: cherry.mastersmith.auth.AuthController#login
+      - method: cherry.mastersmith.auth.AuthController#logout
+      - method: cherry.mastersmith.auth.AuthController#refresh
+      - method: cherry.mastersmith.auth.InitialAdminRunner#run
+      - method: cherry.mastersmith.auth.RefreshTokenCleanup#run
+  - featureId: registration
+    description: 利用者の登録
+    entrypoints:
+      - method: cherry.mastersmith.account.PublicAccountController#verifyRegistration
+      - method: cherry.mastersmith.account.PublicAccountController#completeRegistration
+  - featureId: passwordreset
+    description: パスワードの再設定（申し込み・再設定）
+    entrypoints:
+      - method: cherry.mastersmith.account.PublicAccountController#requestReset
+      - method: cherry.mastersmith.account.PublicAccountController#verifyReset
+      - method: cherry.mastersmith.account.PublicAccountController#completeReset
+  - featureId: home
+    description: ホーム（メニューと、作業するロールの選択）
+    entrypoints:
+      - method: cherry.mastersmith.navigation.NavigationController#navigation
+      - method: cherry.mastersmith.role.MyRoleController#workRole
+      - method: cherry.mastersmith.role.MyRoleController#choose
+  - featureId: preferences
+    description: 個人の設定・パスワードの変更
+    entrypoints:
+      - method: cherry.mastersmith.account.MyAccountController#get
+      - method: cherry.mastersmith.account.MyAccountController#update
+      - method: cherry.mastersmith.account.MyAccountController#changePassword
+  - featureId: mypermissions
+    description: 自分の権限
+    entrypoints:
+      - method: cherry.mastersmith.role.MyRoleController#permissions
+  - featureId: tables
+    description: 業務データ（レコード）
+    entrypoints:
+      - method: cherry.mastersmith.record.RecordController#definition
+      - method: cherry.mastersmith.record.RecordController#search
+      - method: cherry.mastersmith.record.RecordController#get
+      - method: cherry.mastersmith.record.RecordController#apply
+      - method: cherry.mastersmith.record.RecordController#export
+      - method: cherry.mastersmith.record.RecordController#importCsv
+      - method: cherry.mastersmith.record.RecordController#label
+      - method: cherry.mastersmith.record.RecordController#options
+      - method: cherry.mastersmith.record.RecordController#searchReference
+  - featureId: dsl
+    description: DSL の管理
+    entrypoints:
+      - method: cherry.mastersmith.dsl.DslAdminController#status
+      - method: cherry.mastersmith.dsl.DslAdminController#submit
+      - method: cherry.mastersmith.dsl.DslAdminController#generate
+      - method: cherry.mastersmith.dsl.DslAdminController#preview
+      - method: cherry.mastersmith.dsl.DslAdminController#downloadPreview
+      - method: cherry.mastersmith.dsl.DslAdminController#discard
+      - method: cherry.mastersmith.dsl.DslAdminController#apply
+      - method: cherry.mastersmith.dsl.DslAdminController#history
+      - method: cherry.mastersmith.dsl.DslAdminController#downloadRevision
+      - method: cherry.mastersmith.dsl.DslAdminController#restore
+      - method: cherry.mastersmith.dsl.AppliedDsl#run
+  - featureId: useradmin
+    description: 利用者の管理
+    entrypoints:
+      - method: cherry.mastersmith.account.UserAdminController#list
+      - method: cherry.mastersmith.account.UserAdminController#update
+      - method: cherry.mastersmith.account.UserAdminController#suspend
+      - method: cherry.mastersmith.account.UserAdminController#resume
+      - method: cherry.mastersmith.account.UserAdminController#grantAdmin
+      - method: cherry.mastersmith.account.UserAdminController#revokeAdmin
+      - method: cherry.mastersmith.account.UserAdminController#resetLoginFailures
+      - method: cherry.mastersmith.role.RoleAdminController#heldBy
+  - featureId: invitation
+    description: 招待の管理
+    entrypoints:
+      - method: cherry.mastersmith.account.InvitationAdminController#list
+      - method: cherry.mastersmith.account.InvitationAdminController#invite
+      - method: cherry.mastersmith.account.InvitationAdminController#resend
+      - method: cherry.mastersmith.account.InvitationAdminController#cancel
+      - method: cherry.mastersmith.account.InvitationCleanup#run
+  - featureId: groupadmin
+    description: グループの管理
+    entrypoints:
+      - method: cherry.mastersmith.role.GroupAdminController#list
+      - method: cherry.mastersmith.role.GroupAdminController#create
+      - method: cherry.mastersmith.role.GroupAdminController#rename
+      - method: cherry.mastersmith.role.GroupAdminController#delete
+      - method: cherry.mastersmith.role.GroupAdminController#members
+      - method: cherry.mastersmith.role.GroupAdminController#addMembers
+      - method: cherry.mastersmith.role.GroupAdminController#removeMember
+  - featureId: roleadmin
+    description: ロールの管理
+    entrypoints:
+      - method: cherry.mastersmith.role.RoleAdminController#list
+      - method: cherry.mastersmith.role.RoleAdminController#create
+      - method: cherry.mastersmith.role.RoleAdminController#rename
+      - method: cherry.mastersmith.role.RoleAdminController#delete
+      - method: cherry.mastersmith.role.RoleAdminController#assignments
+      - method: cherry.mastersmith.role.RoleAdminController#assign
+      - method: cherry.mastersmith.role.RoleAdminController#unassign
+      - method: cherry.mastersmith.role.RoleAdminController#userChoices
+  - featureId: permission
+    description: 権限の管理
+    entrypoints:
+      - method: cherry.mastersmith.role.RoleAdminController#tree
+      - method: cherry.mastersmith.role.RoleAdminController#change
+      - method: cherry.mastersmith.role.RoleAdminController#export
+      - method: cherry.mastersmith.role.RoleAdminController#previewImport
+      - method: cherry.mastersmith.role.RoleAdminController#replace
+      - method: cherry.mastersmith.role.RoleAdminController#orphans
+      - method: cherry.mastersmith.role.RoleAdminController#deleteOrphans
+  - featureId: audit
+    description: 監査ログ
+    entrypoints:
+      - method: cherry.mastersmith.auditview.AuditAdminController#options
+      - method: cherry.mastersmith.auditview.AuditAdminController#search
+      - method: cherry.mastersmith.auditview.AuditAdminController#get
+  - featureId: appearance
+    description: 外観の管理
+    entrypoints:
+      - method: cherry.mastersmith.account.PublicSettingsController#get
+      - method: cherry.mastersmith.appearance.AppearanceAdminController#change
