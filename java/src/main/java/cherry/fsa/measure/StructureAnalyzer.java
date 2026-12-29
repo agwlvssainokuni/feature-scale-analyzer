@@ -146,7 +146,7 @@ public final class StructureAnalyzer {
             failure = parseText(path, source.profile().text());
         }
         if (failure != null) {
-            failures.put(path, DisplayText.quote(failure));
+            failures.put(path, failure);
         }
     }
 
@@ -205,7 +205,7 @@ public final class StructureAnalyzer {
             }
         }
         String reason = failures.get(path);
-        diagnostics.add(Diagnostic.warning(DiagnosticKind.PARSE_FAILED, path, null, reason));
+        diagnostics.add(Diagnostic.warning(DiagnosticKind.PARSE_FAILED, path, null, DisplayText.quote(reason)));
         return new FileMeasure(
                 path, source.file().module(), reason, totals, LineCounts.ZERO, totals, LineCounts.ZERO);
     }
