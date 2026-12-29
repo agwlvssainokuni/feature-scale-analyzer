@@ -141,6 +141,7 @@ final class ReportCommand implements Callable<Integer> {
                             measured.files(),
                             measured.types(),
                             measured.methods(),
+                            measured.typeUses(),
                             measured.callSites(),
                             measured.unresolved(),
                             measured.reaches(),

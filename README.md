@@ -63,7 +63,7 @@ fsa --version
 | 数える単位 | メソッド | 関数（部品・フックを含む）・メソッド |
 | 起点 | `method` | `route`・`unit` |
 | 基盤の規則 | `file`・`class`・`method` | `file`・`unit` |
-| 型・定数だけのファイル | 未到達 | 使う機能に割り振る |
+| 使う機能のない、型・定数だけのファイル | 未到達 | 単位なし（専用の枠） |
 | `suggest-entrypoints` が拾う入口 | Spring のリクエストマッピングなど | React Router のルート |
 
 ## 開発

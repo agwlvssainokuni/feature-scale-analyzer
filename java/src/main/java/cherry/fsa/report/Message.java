@@ -90,8 +90,8 @@ public enum Message {
 
     FEATURES_HEADING("## 機能別の規模", "## Size by feature"),
     FEATURES_DESCRIPTION(
-            "内訳は、直接到達（その機能だけが到達したメソッドの行）・按分で受け取った分（複数の機能で分けた行と、メソッド外の行）・暗黙の紐づけ（クラス単位で紐づけたメソッドの行）で、3つの和は機能の規模と等しくなります。表示は小数第2位で四捨五入しています。",
-            "The breakdown is direct (lines of methods reached only by that feature), allocated (lines split among several features and lines outside methods) and implicit (lines of methods linked at class level); the three add up to the size of the feature. Values are rounded half up to two decimal places."),
+            "内訳は、直接到達（その機能だけが到達したメソッドの行）・按分で受け取った分（複数の機能で分けた行と、メソッド外の行）・暗黙の紐づけ（クラス単位で紐づけたメソッドの行と、メソッドのないファイルを、使う機能で等分した行）で、3つの和は機能の規模と等しくなります。表示は小数第2位で四捨五入しています。",
+            "The breakdown is direct (lines of methods reached only by that feature), allocated (lines split among several features and lines outside methods) and implicit (lines of methods linked at class level, and lines of files without methods, split equally among the features that use them); the three add up to the size of the feature. Values are rounded half up to two decimal places."),
     FEATURES_TABLE(
             "| 機能 | code | comment | blank | 直接到達（code） | 按分で受け取った分（code） | 暗黙の紐づけ（code） | 到達したメソッド |\n|---|---:|---:|---:|---:|---:|---:|---:|",
             "| Feature | code | comment | blank | Direct (code) | Allocated (code) | Implicit (code) | Reached methods |\n|---|---:|---:|---:|---:|---:|---:|---:|"),
@@ -109,8 +109,8 @@ public enum Message {
 
     BUCKETS_HEADING("## 未到達・未帰属・解析不可の枠", "## Unreached, unattributed and unparsed"),
     BUCKETS_DESCRIPTION(
-            "未到達はどの機能も到達しないメソッドとそのファイルのメソッド外の行、未帰属はどのメソッドにも型にも属さない行（ファイル末尾のコメントなど）、解析不可は構文を解析できなかったファイルのすべての行です。",
-            "Unreached: methods that no feature reaches and the share of their file outside methods. Unattributed: lines that belong to no method or type (such as comments at the end of a file). Unparsed: every line of a file whose syntax could not be parsed."),
+            "未到達はどの機能も到達しないメソッドとそのファイルのメソッド外の行と、どの機能も使わないファイル（メソッドのないもの）の行、未帰属はどのメソッドにも型にも属さない行（ファイル末尾のコメントなど）、解析不可は構文を解析できなかったファイルのすべての行です。",
+            "Unreached: methods that no feature reaches, the share of their file outside methods, and files without methods that no feature uses. Unattributed: lines that belong to no method or type (such as comments at the end of a file). Unparsed: every line of a file whose syntax could not be parsed."),
     BUCKETS_TABLE(
             "| 枠 | code | comment | blank |\n|---|---:|---:|---:|",
             "| Bucket | code | comment | blank |\n|---|---:|---:|---:|"),

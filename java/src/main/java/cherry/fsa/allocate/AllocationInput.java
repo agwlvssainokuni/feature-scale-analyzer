@@ -20,22 +20,24 @@ import cherry.fsa.core.AllocationMode;
 import cherry.fsa.data.FileMeasure;
 import cherry.fsa.data.MethodRecord;
 import cherry.fsa.data.Reach;
+import cherry.fsa.data.TypeRecord;
+import cherry.fsa.data.TypeUse;
 import cherry.fsa.input.PlatformRule;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 按分に要るもの。解析の部品を使わずに中間データだけから組み立てられるので、按分だけをやり直せる。
  *
  * @param featureIds 機能の ID。何にも到達しない機能も含む
+ * @param typeUses メソッドのないファイルの型を使うメソッド
  * @param rules 基盤コード定義の規則（定義に書いた順）
- * @param annotationsByType 型の FQCN ごとの、型に付いたアノテーション
  */
 public record AllocationInput(
         AllocationMode mode,
         List<String> featureIds,
         List<FileMeasure> files,
+        List<TypeRecord> types,
         List<MethodRecord> methods,
+        List<TypeUse> typeUses,
         List<Reach> reaches,
-        List<PlatformRule> rules,
-        Map<String, List<String>> annotationsByType) {}
+        List<PlatformRule> rules) {}

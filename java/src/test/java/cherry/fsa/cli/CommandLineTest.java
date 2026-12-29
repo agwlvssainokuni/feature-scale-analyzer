@@ -146,6 +146,7 @@ class CommandLineTest {
                     "intermediate/platform-rules.jsonl",
                     "intermediate/reach.jsonl",
                     "intermediate/run.json",
+                    "intermediate/type-uses.jsonl",
                     "intermediate/types.jsonl",
                     "intermediate/unresolved.jsonl",
                     "report.md",

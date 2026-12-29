@@ -34,6 +34,8 @@ import cherry.fsa.core.ShareKind;
 import cherry.fsa.data.FileMeasure;
 import cherry.fsa.data.MethodRecord;
 import cherry.fsa.data.Reach;
+import cherry.fsa.data.TypeRecord;
+import cherry.fsa.data.TypeUse;
 import cherry.fsa.input.PlatformRule;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -45,7 +47,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * すべての行を、機能か 4 つの枠のどれかへちょうど 1 度だけ入れる。
@@ -78,7 +84,9 @@ public final class Allocator {
 
     private final AllocationInput input;
     private final PlatformMatcher platform;
-    private final Map<String, List<MethodRecord>> methodsByFile = new HashMap<>();
+    private final Map<String, List<TypeRecord>> typesByFile;
+    private final Map<String, List<TypeUse>> usesByFile;
+    private final Map<String, List<MethodRecord>> methodsByFile;
     private final Map<MethodSignature, List<Reach>> reachesByMethod = new HashMap<>();
 
     private final List<Share> shares = new ArrayList<>();
@@ -89,16 +97,14 @@ public final class Allocator {
 
     private Allocator(AllocationInput input) {
         this.input = input;
-        this.platform = new PlatformMatcher(input.rules(), input.annotationsByType());
+        this.platform = new PlatformMatcher(input.rules(), input.types());
+        this.typesByFile = byFile(input.types(), TypeRecord::relativePath);
+        this.usesByFile = byFile(input.typeUses(), TypeUse::relativePath);
+        this.methodsByFile = byFile(input.methods(), MethodRecord::relativePath);
         input.featureIds().forEach(id -> features.put(id, new FeatureSum()));
         input.rules().stream()
                 .map(PlatformRule::ruleId)
                 .forEach(id -> platformByRule.put(id, new LineAmounts.Sum()));
-        for (MethodRecord method : input.methods()) {
-            methodsByFile
-                    .computeIfAbsent(method.relativePath(), key -> new ArrayList<>())
-                    .add(method);
-        }
         for (Reach reach : input.reaches()) {
             FeatureSum feature = features.get(reach.featureId());
             if (feature == null) {
@@ -109,6 +115,10 @@ public final class Allocator {
                     .computeIfAbsent(reach.signature(), key -> new ArrayList<>())
                     .add(reach);
         }
+    }
+
+    private static <T> Map<String, List<T>> byFile(List<T> items, Function<T, String> path) {
+        return items.stream().collect(Collectors.groupingBy(path));
     }
 
     private static <K extends Enum<K>> Map<K, LineAmounts.Sum> sums(Class<K> type) {
@@ -147,7 +157,11 @@ public final class Allocator {
             allocateMethod(method, inMethodByTarget);
             inMethod = inMethod.plus(method.inMethod());
         }
-        allocateOutsideMethod(file, inMethodByTarget, inMethod);
+        if (methods.isEmpty()) {
+            allocateFileWithoutMethods(file);
+        } else {
+            allocateOutsideMethod(file, inMethodByTarget, inMethod);
+        }
         add(
                 Target.UNATTRIBUTED,
                 null,
@@ -212,6 +226,30 @@ public final class Allocator {
             return equal;
         }
         return weights;
+    }
+
+    /**
+     * メソッドが 1 つもないファイルの行を、その型を使う機能で等分する。
+     *
+     * <p>呼び出しで届く行ではないので、按分の方式によらない。使う機能がなければ、未到達にする。
+     */
+    private void allocateFileWithoutMethods(FileMeasure file) {
+        String path = file.relativePath();
+        LineAmounts lines = LineAmounts.of(file.outsideMethod());
+        String rule = platform.ruleForTopLevelTypes(typesByFile.getOrDefault(path, List.of()));
+        Set<String> users = usesByFile.getOrDefault(path, List.of()).stream()
+                .flatMap(use -> reachesByMethod.getOrDefault(use.user(), List.of()).stream())
+                .map(Reach::featureId)
+                .collect(Collectors.toCollection(TreeSet::new));
+        if (rule != null) {
+            add(Target.platform(rule), null, path, null, lines, LineScope.OUTSIDE_METHOD);
+        } else if (users.isEmpty()) {
+            add(Target.UNREACHED, null, path, null, lines, LineScope.OUTSIDE_METHOD);
+        } else {
+            LineAmounts share = lines.times(Fraction.of(1, users.size()));
+            users.forEach(id ->
+                    add(Target.feature(id), null, path, ShareKind.IMPLICIT, share, LineScope.OUTSIDE_METHOD));
+        }
     }
 
     /**

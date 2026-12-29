@@ -33,6 +33,7 @@ import cherry.fsa.data.FileMeasure;
 import cherry.fsa.data.MethodRecord;
 import cherry.fsa.data.Reach;
 import cherry.fsa.data.TypeRecord;
+import cherry.fsa.data.TypeUse;
 import cherry.fsa.data.UnresolvedCall;
 import cherry.fsa.data.UnresolvedReason;
 import cherry.fsa.input.DocNode;
@@ -113,6 +114,7 @@ public final class IntermediateReader {
         List<TypeRecord> types = lines("types.jsonl", this::type, null);
         List<MethodRecord> methods =
                 lines("methods.jsonl", row -> method(row, lineByFile, inMethodByFile), MethodRecord::signature);
+        List<TypeUse> typeUses = lines("type-uses.jsonl", row -> typeUse(row, lineByFile), use -> use);
         List<CallSite> callSites = lines("callsites.jsonl", this::callSite, null);
         List<UnresolvedCall> unresolved = lines("unresolved.jsonl", this::unresolved, null);
         Set<String> featureIds = new HashSet<>();
@@ -136,6 +138,7 @@ public final class IntermediateReader {
                         files,
                         types,
                         methods,
+                        typeUses,
                         callSites,
                         unresolved,
                         reaches,
@@ -303,10 +306,7 @@ public final class IntermediateReader {
     private MethodRecord method(
             RowReader row, Map<String, Integer> lineByFile, Map<String, LineCounts> inMethodByFile)
             throws BadRowException {
-        String path = row.text("relativePath");
-        if (!lineByFile.containsKey(path)) {
-            throw new BadRowException("relativePath", "files.jsonl にないファイルです。");
-        }
+        String path = knownFile(row, lineByFile);
         int startLine = row.number("startLine", 1);
         LineCounts inMethod = row.counts("inMethod");
         MethodRecord method = new MethodRecord(
@@ -319,6 +319,18 @@ public final class IntermediateReader {
                 row.texts("annotations"));
         inMethodByFile.merge(path, inMethod, LineCounts::plus);
         return method;
+    }
+
+    private static String knownFile(RowReader row, Map<String, Integer> lineByFile) throws BadRowException {
+        String path = row.text("relativePath");
+        if (!lineByFile.containsKey(path)) {
+            throw new BadRowException("relativePath", "files.jsonl にないファイルです。");
+        }
+        return path;
+    }
+
+    private TypeUse typeUse(RowReader row, Map<String, Integer> lineByFile) throws BadRowException {
+        return new TypeUse(knownFile(row, lineByFile), signature(row, "user"));
     }
 
     private CallSite callSite(RowReader row) throws BadRowException {
@@ -414,7 +426,7 @@ public final class IntermediateReader {
 
     private static RunInfo run(RowReader row) throws BadRowException {
         String version = row.text("schemaVersion");
-        if (!version.split("\\.", 2)[0].equals("1")) {
+        if (!version.split("\\.", 2)[0].equals("2")) {
             throw new BadRowException(
                     "schemaVersion",
                     "中間データの形式の版「" + DisplayText.quote(version) + "」は、この版のツールでは読めません。");

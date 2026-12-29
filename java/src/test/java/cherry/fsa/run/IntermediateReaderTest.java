@@ -34,6 +34,7 @@ import cherry.fsa.data.FileMeasure;
 import cherry.fsa.data.MethodRecord;
 import cherry.fsa.data.Reach;
 import cherry.fsa.data.TypeRecord;
+import cherry.fsa.data.TypeUse;
 import cherry.fsa.data.UnresolvedCall;
 import cherry.fsa.data.UnresolvedReason;
 import cherry.fsa.input.FeatureDefinition;
@@ -118,6 +119,7 @@ class IntermediateReaderTest {
                                 List.of()),
                         new MethodRecord(
                                 RUN, "p/A.java", 5, 9, ImplicitRole.NORMAL, new LineCounts(3, 2, 1), List.of("x.Z"))),
+                List.of(new TypeUse("p/A.java", RUN)),
                 List.of(new CallSite("p/A.java", 6, 7, RUN, INIT, 2)),
                 List.of(new UnresolvedCall(
                         "p/A.java", 7, 8, RUN, "x.y()", UnresolvedReason.RECEIVER_UNKNOWN, null)),
@@ -175,6 +177,9 @@ class IntermediateReaderTest {
         replace("reach.jsonl", "\"featureId\":\"A\"", "\"featureId\":\"B\"");
         assertThat(onlyProblem().reason()).contains("features.jsonl にない機能");
         write();
+        replace("type-uses.jsonl", "p/A.java", "p/C.java");
+        assertThat(onlyProblem().reason()).contains("files.jsonl にないファイル");
+        write();
         replace("methods.jsonl", "\"relativePath\":\"p/A.java\"", "\"relativePath\":\"p/C.java\"");
         assertThatThrownBy(this::read).isInstanceOf(InputException.class);
     }
@@ -189,7 +194,7 @@ class IntermediateReaderTest {
 
     @Test
     void ない項目と版の違いを見つける() throws Exception {
-        replace("run.json", "\"schemaVersion\" : \"1.0\"", "\"schemaVersion\" : \"2.0\"");
+        replace("run.json", "\"schemaVersion\" : \"2.0\"", "\"schemaVersion\" : \"1.0\"");
         assertThat(onlyProblem().reason()).contains("この版のツールでは読めません");
         write();
         Files.delete(directory.intermediate("reach.jsonl"));
@@ -207,6 +212,7 @@ class IntermediateReaderTest {
                 "files.jsonl",
                 "types.jsonl",
                 "methods.jsonl",
+                "type-uses.jsonl",
                 "callsites.jsonl",
                 "unresolved.jsonl",
                 "reach.jsonl",

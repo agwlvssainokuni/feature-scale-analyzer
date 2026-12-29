@@ -22,6 +22,7 @@ import cherry.fsa.data.FileMeasure;
 import cherry.fsa.data.MethodRecord;
 import cherry.fsa.data.Reach;
 import cherry.fsa.data.TypeRecord;
+import cherry.fsa.data.TypeUse;
 import cherry.fsa.data.UnresolvedCall;
 import cherry.fsa.input.FeatureDefinition;
 import cherry.fsa.input.PlatformRule;
@@ -40,7 +41,7 @@ import java.util.TreeMap;
 public final class IntermediateWriter {
 
     /** 中間データの形式の版。互換のない変更をしたら、大きい方の番号を上げる。 */
-    static final String SCHEMA_VERSION = "1.0";
+    static final String SCHEMA_VERSION = "2.0";
 
     private static final String DIAGNOSTICS = "diagnostics.jsonl";
 
@@ -102,6 +103,12 @@ public final class IntermediateWriter {
                         .column("inMethod", MethodRecord::inMethod)
                         .column("annotations", MethodRecord::annotations),
                 data.methods());
+        write(
+                "type-uses.jsonl",
+                this.<TypeUse>table(measured)
+                        .column("relativePath", TypeUse::relativePath)
+                        .column("user", TypeUse::user),
+                data.typeUses());
         write(
                 "callsites.jsonl",
                 this.<CallSite>table(measured)

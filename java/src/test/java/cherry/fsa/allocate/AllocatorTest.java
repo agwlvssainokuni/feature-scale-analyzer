@@ -30,13 +30,14 @@ import cherry.fsa.core.ShareKind;
 import cherry.fsa.data.FileMeasure;
 import cherry.fsa.data.MethodRecord;
 import cherry.fsa.data.Reach;
+import cherry.fsa.data.TypeRecord;
+import cherry.fsa.data.TypeUse;
 import cherry.fsa.input.PlatformRule;
 import cherry.fsa.input.PlatformRule.MatchBy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,8 @@ class AllocatorTest {
     private final List<String> featureIds = new ArrayList<>(List.of("A", "B"));
     private final List<FileMeasure> files = new ArrayList<>();
     private final List<MethodRecord> methods = new ArrayList<>();
+    private final List<TypeRecord> types = new ArrayList<>(List.of(type("Marked.java", "p.Marked", "x.Common")));
+    private final List<TypeUse> typeUses = new ArrayList<>();
     private final List<Reach> reaches = new ArrayList<>();
     private final List<PlatformRule> rules = new ArrayList<>();
 
@@ -67,6 +70,14 @@ class AllocatorTest {
                 MethodSignature.parse(signature), path, 1, 1, ImplicitRole.NORMAL, inMethod, List.of()));
     }
 
+    private static TypeRecord type(String path, String fqcn, String... annotations) {
+        return new TypeRecord(fqcn, path, List.of(annotations), List.of(), false, false);
+    }
+
+    private void use(String path, String signature) {
+        typeUses.add(new TypeUse(path, MethodSignature.parse(signature)));
+    }
+
     private void reach(String feature, String signature, ReachKind kind, int callCount) {
         MethodSignature method = MethodSignature.parse(signature);
         reaches.add(new Reach(feature, method, kind, callCount, List.of(method)));
@@ -78,7 +89,7 @@ class AllocatorTest {
 
     private Allocation allocate(AllocationMode mode) {
         return Allocator.allocate(new AllocationInput(
-                mode, featureIds, files, methods, reaches, rules, Map.of("p.Marked", List.of("x.Common"))));
+                mode, featureIds, files, types, methods, typeUses, reaches, rules));
     }
 
     private static String text(LineAmounts amounts) {
@@ -159,7 +170,30 @@ class AllocatorTest {
         }
 
         @Test
-        void メソッドにない種類の行はcodeの比で分け_メソッドがなければ未到達にする() {
+        void メソッドのないファイルは_使うメソッドに到達した機能で等分する() {
+            for (String path : List.of("Status.java", "Unused.java", "Dead.java")) {
+                file(path, lines(4, 2, 1), lines(0, 1, 0));
+            }
+            use("Status.java", "p.A#a()");
+            use("Status.java", "p.A#b()");
+            use("Status.java", "p.A#dead()");
+            use("Dead.java", "p.A#dead()");
+            reach("A", "p.A#a()", ReachKind.DIRECT, 9);
+            reach("A", "p.A#b()", ReachKind.DIRECT, 1);
+            reach("B", "p.A#b()", ReachKind.IMPLICIT_CLASS_FALLBACK, 0);
+            for (AllocationMode mode : AllocationMode.values()) {
+                Allocation allocation = allocate(mode);
+                assertThat(size(allocation, "A")).isEqualTo("2 1 1/2");
+                assertThat(size(allocation, "B")).isEqualTo("2 1 1/2");
+                assertThat(size(allocation, Bucket.UNREACHED)).isEqualTo("8 4 2");
+                assertThat(size(allocation, Bucket.UNATTRIBUTED)).isEqualTo("0 3 0");
+                assertThat(allocation.features().getFirst().byKind().get(ShareKind.IMPLICIT).code()).hasToString("2");
+                assertThat(allocation.reconciliation().isOk()).isTrue();
+            }
+        }
+
+        @Test
+        void メソッドにない種類の行はcodeの比で分け_使う機能のないファイルは未到達にする() {
             method("A.java", "p.A#a()", lines(3, 0, 0));
             method("A.java", "p.A#b()", lines(1, 0, 0));
             file("A.java", lines(0, 8, 2), LineCounts.ZERO);
@@ -210,6 +244,26 @@ class AllocatorTest {
             assertThat(matching(MatchBy.SUFFIX, "Util")).isEqualTo("p.Shop$MyUtil p.sub.ShopUtil p.sub.ShopUtil@x/a.b/ShopUtil.java:3");
             assertThat(matching(MatchBy.PACKAGE, "p.sub")).isEqualTo("p.sub.ShopUtil p.sub.ShopUtil@x/a.b/ShopUtil.java:3");
             assertThat(matching(MatchBy.FQCN, "p.Marked")).isEqualTo("p.Marked p.Marked$In");
+        }
+
+        @Test
+        void メソッドのないファイルは_最上位の型がクラスの規則に当てはまれば基盤にする() {
+            types.add(type("Status.java", "p.common.Status"));
+            types.add(type("Forms.java", "p.Forms"));
+            types.add(type("Forms.java", "p.Forms$Status"));
+            for (String path : List.of("Status.java", "Forms.java")) {
+                file(path, lines(4, 0, 0), lines(0, 1, 0));
+                use(path, "p.A#a()");
+            }
+            reach("A", "p.A#a()", ReachKind.DIRECT, 1);
+            rule("m", MatchBy.SIGNATURE, "p.common.Status#a");
+            rule("late", MatchBy.SUFFIX, "Status");
+            rule("later", MatchBy.PACKAGE, "p.common");
+            Allocation allocation = allocate(AllocationMode.EQUAL_REACH);
+            assertThat(allocation.platformByRule().values()).extracting(AllocatorTest::text)
+                    .containsExactly("4 0 0", "0 0 0", "0 0 0");
+            assertThat(size(allocation, "A")).isEqualTo("4 0 0");
+            assertThat(size(allocation, Bucket.UNATTRIBUTED)).isEqualTo("0 2 0");
         }
 
         private String matching(MatchBy matchBy, String pattern) {
@@ -276,6 +330,8 @@ class AllocatorTest {
                 }
             }
             file(path, lines(random.nextInt(9), random.nextInt(9), random.nextInt(9)), lines(0, random.nextInt(2), 0));
+            types.add(type(path, "p.F" + f));
+            methods.stream().skip(random.nextInt(methods.size() + 1)).limit(2).forEach(m -> use(path, m.signature().text()));
         }
         for (AllocationMode mode : AllocationMode.values()) {
             Allocation expected = allocate(mode);
@@ -283,7 +339,7 @@ class AllocatorTest {
             LineAmounts.Sum shares = new LineAmounts.Sum();
             expected.shares().forEach(share -> shares.add(share.amounts()));
             assertThat(shares.total()).isEqualTo(LineAmounts.of(expected.reconciliation().grandTotal()));
-            for (List<?> list : Arrays.asList(featureIds, files, methods, reaches)) {
+            for (List<?> list : Arrays.asList(featureIds, files, types, methods, typeUses, reaches)) {
                 Collections.shuffle(list, random);
             }
             assertThat(allocate(mode)).usingRecursiveComparison().isEqualTo(expected);

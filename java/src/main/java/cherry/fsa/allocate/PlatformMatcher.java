@@ -19,8 +19,10 @@ package cherry.fsa.allocate;
 import cherry.fsa.core.Glob;
 import cherry.fsa.core.MethodSelector;
 import cherry.fsa.core.MethodSignature;
+import cherry.fsa.data.TypeRecord;
 import cherry.fsa.input.PlatformRule;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -31,41 +33,43 @@ final class PlatformMatcher {
     private record Rule<T>(String id, Predicate<T> condition) {}
 
     private final List<Rule<String>> fileRules = new ArrayList<>();
+    /** クラス単位の規則。型の FQCN に当てはめる。 */
+    private final List<Rule<String>> typeRules = new ArrayList<>();
+    /** クラス単位とメソッド単位の規則。 */
     private final List<Rule<MethodSignature>> methodRules = new ArrayList<>();
-    private final Map<String, List<String>> annotationsByType;
+    private final Map<String, List<String>> annotationsByType = new HashMap<>();
 
-    PlatformMatcher(List<PlatformRule> rules, Map<String, List<String>> annotationsByType) {
-        this.annotationsByType = annotationsByType;
+    PlatformMatcher(List<PlatformRule> rules, List<TypeRecord> types) {
+        types.forEach(type -> annotationsByType.putIfAbsent(type.fqcn(), type.annotations()));
         for (PlatformRule rule : rules) {
-            if (rule.matchBy() == PlatformRule.MatchBy.GLOB) {
-                fileRules.add(new Rule<>(rule.ruleId(), Glob.parse(rule.pattern())::matches));
-            } else {
-                methodRules.add(new Rule<>(rule.ruleId(), methodCondition(rule)));
+            switch (rule.matchBy()) {
+                case GLOB -> fileRules.add(new Rule<>(rule.ruleId(), Glob.parse(rule.pattern())::matches));
+                case SIGNATURE -> {
+                    MethodSelector selector = rule.selector();
+                    methodRules.add(new Rule<>(rule.ruleId(), selector::matches));
+                }
+                case FQCN, PACKAGE, SUFFIX, ANNOTATION -> {
+                    Predicate<String> condition = typeCondition(rule);
+                    typeRules.add(new Rule<>(rule.ruleId(), condition));
+                    methodRules.add(new Rule<>(rule.ruleId(), method -> condition.test(method.declaringType())));
+                }
             }
         }
     }
 
-    private Predicate<MethodSignature> methodCondition(PlatformRule rule) {
+    private Predicate<String> typeCondition(PlatformRule rule) {
         String pattern = rule.pattern();
         return switch (rule.matchBy()) {
-            case GLOB -> throw new IllegalArgumentException(rule.ruleId());
-            case FQCN -> method -> isSameOrInside(writtenName(method), pattern, '$');
-            case PACKAGE -> method -> isSameOrInside(packageOf(writtenName(method)), pattern, '.');
-            case SUFFIX -> method -> simpleName(writtenName(method)).endsWith(pattern);
-            case ANNOTATION ->
-                method -> annotationsByType
-                        .getOrDefault(method.declaringType(), List.of())
-                        .contains(pattern);
-            case SIGNATURE -> {
-                MethodSelector selector = rule.selector();
-                yield selector::matches;
-            }
+            case FQCN -> type -> isSameOrInside(writtenName(type), pattern, '$');
+            case PACKAGE -> type -> isSameOrInside(packageOf(writtenName(type)), pattern, '.');
+            case SUFFIX -> type -> simpleName(writtenName(type)).endsWith(pattern);
+            case ANNOTATION -> type -> annotationsByType.getOrDefault(type, List.of()).contains(pattern);
+            case GLOB, SIGNATURE -> throw new IllegalArgumentException(rule.ruleId());
         };
     }
 
-    /** 宣言した型の、ソースに書かれた名前。重なりを区別するために付けた場所を除く。 */
-    private static String writtenName(MethodSignature method) {
-        String type = method.declaringType();
+    /** 型の、ソースに書かれた名前。重なりを区別するために付けた場所を除く。 */
+    private static String writtenName(String type) {
         int at = type.indexOf('@');
         return at < 0 ? type : type.substring(0, at);
     }
@@ -85,6 +89,20 @@ final class PlatformMatcher {
     /** ファイル全体に当てはまる規則の id。なければ null。 */
     String ruleForFile(String relativePath) {
         return firstMatch(fileRules, relativePath);
+    }
+
+    /** 最上位の型のどれかに当てはまる規則の id。なければ null。 */
+    String ruleForTopLevelTypes(List<TypeRecord> types) {
+        List<String> topLevel = types.stream()
+                .map(TypeRecord::fqcn)
+                .filter(type -> writtenName(type).indexOf('$') < 0)
+                .toList();
+        for (Rule<String> rule : typeRules) {
+            if (topLevel.stream().anyMatch(rule.condition())) {
+                return rule.id();
+            }
+        }
+        return null;
     }
 
     /** メソッドに当てはまる規則の id。なければ null。 */

@@ -22,6 +22,7 @@ import cherry.fsa.core.DisplayText;
 import cherry.fsa.core.MethodSelector;
 import cherry.fsa.graph.CallGraph;
 import cherry.fsa.graph.CallGraphBuilder;
+import cherry.fsa.graph.TypeUseCollector;
 import cherry.fsa.input.EntrypointDefinition;
 import cherry.fsa.input.FeatureDefinition;
 import cherry.fsa.input.Settings;
@@ -240,6 +241,7 @@ final class AnalyzeCommand implements Callable<Integer> {
                 structure.files(),
                 structure.types().stream().map(TypeUnit::toRecord).toList(),
                 structure.methods().stream().map(MethodUnit::toRecord).toList(),
+                TypeUseCollector.collect(structure),
                 graph.callSites(),
                 graph.unresolved(),
                 reach.reaches(),

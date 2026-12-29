@@ -24,11 +24,11 @@ import cherry.fsa.data.FileMeasure;
 import cherry.fsa.data.MethodRecord;
 import cherry.fsa.data.Reach;
 import cherry.fsa.data.TypeRecord;
+import cherry.fsa.data.TypeUse;
 import cherry.fsa.data.UnresolvedCall;
 import cherry.fsa.input.FeatureDefinition;
 import cherry.fsa.input.PlatformRule;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * 計測と到達解析の結果。これだけから按分と出力をやり直せる。
@@ -42,6 +42,7 @@ public record IntermediateData(
         List<FileMeasure> files,
         List<TypeRecord> types,
         List<MethodRecord> methods,
+        List<TypeUse> typeUses,
         List<CallSite> callSites,
         List<UnresolvedCall> unresolved,
         List<Reach> reaches,
@@ -53,10 +54,11 @@ public record IntermediateData(
                 mode,
                 features.stream().map(FeatureDefinition::featureId).toList(),
                 files,
+                types,
                 methods,
+                typeUses,
                 reaches,
-                platformRules,
-                types.stream().collect(Collectors.toMap(TypeRecord::fqcn, TypeRecord::annotations, (a, b) -> a)));
+                platformRules);
     }
 
     public List<FileMeasure> unparsedFiles() {
