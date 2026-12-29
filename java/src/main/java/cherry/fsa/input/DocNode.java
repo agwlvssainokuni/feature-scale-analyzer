@@ -27,9 +27,9 @@ import java.util.Map;
  * @param entries 対応表の中身（書かれた順）
  * @param items 並びの中身
  */
-record DocNode(Type type, int line, String text, Map<String, DocNode> entries, List<DocNode> items) {
+public record DocNode(Type type, int line, String text, Map<String, DocNode> entries, List<DocNode> items) {
 
-    enum Type {
+    public enum Type {
         MAP,
         LIST,
         STRING,
@@ -56,7 +56,7 @@ record DocNode(Type type, int line, String text, Map<String, DocNode> entries, L
         return scalar(Type.BROKEN, line, null);
     }
 
-    boolean is(Type expected) {
+    public boolean is(Type expected) {
         return type == expected;
     }
 }

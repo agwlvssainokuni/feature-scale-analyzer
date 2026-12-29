@@ -19,6 +19,7 @@ package cherry.fsa.measure;
 import cherry.fsa.core.ImplicitRole;
 import cherry.fsa.core.LineCounts;
 import cherry.fsa.core.MethodSignature;
+import cherry.fsa.data.MethodRecord;
 import com.github.javaparser.ast.body.BodyDeclaration;
 import java.util.List;
 
@@ -49,6 +50,10 @@ public record MethodUnit(
         CONSTRUCTOR,
         COMPACT_CONSTRUCTOR,
         ANNOTATION_ELEMENT
+    }
+
+    public MethodRecord toRecord() {
+        return new MethodRecord(signature, relativePath, startLine, endLine, implicitRole, inMethod, annotations);
     }
 
     @Override

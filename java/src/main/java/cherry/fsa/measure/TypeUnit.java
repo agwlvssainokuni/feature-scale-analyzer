@@ -16,6 +16,7 @@
 
 package cherry.fsa.measure;
 
+import cherry.fsa.data.TypeRecord;
 import com.github.javaparser.ast.Node;
 import java.util.List;
 
@@ -50,6 +51,10 @@ public record TypeUnit(
 
     public boolean isInterface() {
         return kind == Kind.INTERFACE || kind == Kind.ANNOTATION;
+    }
+
+    public TypeRecord toRecord() {
+        return new TypeRecord(fqcn, relativePath, annotations, supertypes, isInterface(), isSpringComponent);
     }
 
     @Override

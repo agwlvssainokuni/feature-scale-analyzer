@@ -190,44 +190,46 @@ public final class PlatformRuleReader {
     }
 
     private void add(String id, MatchBy matchBy, String pattern, int line, String item) {
-        String reason = null;
-        String fix = null;
-        switch (matchBy) {
+        PatternProblem problem = checkPattern(matchBy, pattern);
+        if (problem != null) {
+            problems.add(line, item, problem.reason(), problem.fix());
+        } else {
+            rules.add(new PlatformRule(id, matchBy, pattern, line));
+        }
+    }
+
+    /** パターンの書き方の誤り。 */
+    public record PatternProblem(String reason, String fix) {}
+
+    /** 正しければ null。 */
+    public static PatternProblem checkPattern(MatchBy matchBy, String pattern) {
+        String shown = "「" + DisplayText.quote(pattern) + "」";
+        return switch (matchBy) {
             case GLOB -> {
-                reason = Glob.check(pattern);
-                fix = Glob.FIX;
+                String reason = Glob.check(pattern);
+                yield reason == null ? null : new PatternProblem(reason, Glob.FIX);
             }
             case SIGNATURE -> {
                 try {
                     MethodSelector.parse(pattern);
+                    yield null;
                 } catch (MethodSelector.FormatException e) {
-                    reason = e.getMessage();
-                    fix = e.fix();
+                    yield new PatternProblem(e.getMessage(), e.fix());
                 }
             }
-            case FQCN, ANNOTATION -> {
-                if (!MethodSelector.isTypeName(pattern) || pattern.indexOf('.') < 0) {
-                    reason = "「" + DisplayText.quote(pattern) + "」が FQCN ではありません。";
-                    fix = "パッケージを含めた FQCN で書いてください（入れ子の型は cherry.app.Outer$Inner）。";
-                }
-            }
-            case PACKAGE -> {
-                if (!MethodSelector.isTypeName(pattern) || pattern.indexOf('$') >= 0) {
-                    reason = "「" + DisplayText.quote(pattern) + "」がパッケージの名前ではありません。";
-                    fix = "パッケージの名前を書いてください（例：cherry.app.common）。";
-                }
-            }
-            case SUFFIX -> {
-                if (pattern.isEmpty() || !pattern.codePoints().allMatch(Character::isJavaIdentifierPart)) {
-                    reason = "「" + DisplayText.quote(pattern) + "」がクラス名の終わりとして正しくありません。";
-                    fix = "クラス名の終わりの文字を書いてください（例：Util）。";
-                }
-            }
-        }
-        if (reason != null) {
-            problems.add(line, item, reason, fix);
-        } else {
-            rules.add(new PlatformRule(id, matchBy, pattern, line));
-        }
+            case FQCN, ANNOTATION ->
+                MethodSelector.isTypeName(pattern) && pattern.indexOf('.') >= 0
+                        ? null
+                        : new PatternProblem(
+                                shown + "が FQCN ではありません。", "パッケージを含めた FQCN で書いてください（入れ子の型は cherry.app.Outer$Inner）。");
+            case PACKAGE ->
+                MethodSelector.isTypeName(pattern) && pattern.indexOf('$') < 0
+                        ? null
+                        : new PatternProblem(shown + "がパッケージの名前ではありません。", "パッケージの名前を書いてください（例：cherry.app.common）。");
+            case SUFFIX ->
+                !pattern.isEmpty() && pattern.codePoints().allMatch(Character::isJavaIdentifierPart)
+                        ? null
+                        : new PatternProblem(shown + "がクラス名の終わりとして正しくありません。", "クラス名の終わりの文字を書いてください（例：Util）。");
+        };
     }
 }

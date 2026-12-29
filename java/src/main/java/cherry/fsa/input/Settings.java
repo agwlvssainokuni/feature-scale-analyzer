@@ -109,6 +109,24 @@ public final class Settings {
         return this;
     }
 
+    /** {@code report} の設定。やり直せる項目で決まっていないものと、解析で決まった項目に、元の実行の値を使う。 */
+    public Settings inherit(Settings source, Path defaultOutputDirectory) {
+        for (Key key : Key.values()) {
+            boolean fixed =
+                    switch (key) {
+                        case PROJECT_ROOT, INCLUDE_TESTS, MODULES, EXCLUDE_MODULES, EXCLUDE, CLASSPATH -> true;
+                        default -> false;
+                    };
+            if (key != Key.CONFIG && (fixed || !has(key))) {
+                Object value = key == Key.OUTPUT_DIR ? defaultOutputDirectory : source.values.get(key);
+                values.remove(key);
+                put(key, value, Origin.SOURCE_RUN);
+                origins.put(key, Origin.SOURCE_RUN);
+            }
+        }
+        return this;
+    }
+
     private void putDefault(Key key, Object value) {
         if (!has(key)) {
             put(key, value, Origin.DEFAULT);

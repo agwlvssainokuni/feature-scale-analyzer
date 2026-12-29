@@ -53,7 +53,7 @@ import tools.jackson.core.json.JsonFactory;
  *
  * <p>タグ・アンカー・別名・マージキー・2 つめの文書は受け付けない。任意の型を作らせず、別名の展開で膨らませないため。
  */
-final class DocumentParser {
+public final class DocumentParser {
 
     static final int MAX_DEPTH = 64;
 
@@ -207,7 +207,8 @@ final class DocumentParser {
         return event.getStartMark().map(Mark::getLine).orElse(0) + 1;
     }
 
-    static DocNode parseJson(String text, Problems problems) {
+    /** 読めなければ、誤りを記録して null を返す。中身のない文書も null。 */
+    public static DocNode parseJson(String text, Problems problems) {
         try (JsonParser parser = JSON.createParser(ObjectReadContext.empty(), text)) {
             DocumentParser reader = new DocumentParser(problems);
             JsonToken first = parser.nextToken();

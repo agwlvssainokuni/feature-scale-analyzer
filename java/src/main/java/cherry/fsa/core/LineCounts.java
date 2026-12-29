@@ -36,7 +36,10 @@ public record LineCounts(int code, int comment, int blank) {
     }
 
     public LineCounts plus(LineCounts other) {
-        return new LineCounts(code + other.code, comment + other.comment, blank + other.blank);
+        return new LineCounts(
+                Math.addExact(code, other.code),
+                Math.addExact(comment, other.comment),
+                Math.addExact(blank, other.blank));
     }
 
     public boolean isZero() {
