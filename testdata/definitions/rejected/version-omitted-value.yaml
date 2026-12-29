@@ -1,0 +1,6 @@
+schemaVersion:
+features:
+  - featureId: A
+    entrypoints:
+      - method: app.A#run
+      - route: /a

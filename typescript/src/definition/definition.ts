@@ -93,8 +93,8 @@ function readDefinition(root: Entry): Definition {
   fields.allowOnly(["schemaVersion", "features", "ignoredRoutes", "excludes"]);
 
   const version = fields.get("schemaVersion");
-  if (version && !/^1(\.[0-9]+)?$/.test(version.string ?? version.numberText ?? "")) {
-    version.report("schemaVersion が 1 か 1.x ではありません", 'schemaVersion には "1.0" を書いてください。');
+  if (version && !/^1(\.[0-9]+)*$/.test(version.string ?? version.numberText ?? "")) {
+    version.report("schemaVersion が 1 系の版（1・1.0 など）ではありません", 'schemaVersion には "1.0" を書いてください。');
   }
 
   const features = fields.get("features");
@@ -114,6 +114,12 @@ function elementsOf(entry: Entry, name: string, fix: string): Entry[] {
   const elements = entry.elements ?? [];
   if (elements.length === 0) entry.report(`${name} が 1 件以上の並びではありません`, fix);
   return elements;
+}
+
+/** 空でもよい並びの要素。並びでなければ、誤りにして空の並びを返す。 */
+function optionalElementsOf(entry: Entry, name: string, fix: string): Entry[] {
+  if (!entry.elements) entry.report(`${name} が並びではありません`, fix);
+  return entry.elements ?? [];
 }
 
 function readFeatures(entry: Entry): Feature[] {
@@ -142,7 +148,7 @@ function readFeatures(entry: Entry): Feature[] {
     else known.add(featureId);
 
     const description = fields.get("description");
-    if (description && description.string === undefined) description.report("description が文字列ではありません", "description は文字列で書いてください。");
+    if (description && !description.isNull && description.string === undefined) description.report("description が文字列ではありません", "description は文字列で書いてください。");
 
     const list = fields.get("entrypoints");
     if (!list) {
@@ -201,9 +207,9 @@ function readEntrypoints(list: Entry): { entrypoints: Entrypoint[]; skipped: num
 }
 
 function readIgnoredRoutes(entry: Entry): string[] {
-  const fix = "ignoredRoutes には、ルートのパスを「- /admin」のように 1 件以上書いてください。";
+  const fix = "ignoredRoutes には、ルートのパスを「- /admin」のように並べて書いてください。";
   const paths: string[] = [];
-  for (const element of elementsOf(entry, "ignoredRoutes", fix)) {
+  for (const element of optionalElementsOf(entry, "ignoredRoutes", fix)) {
     const text = element.string;
     if (text === undefined || text.trim() === "") element.report("ignoredRoutes の値が空でない文字列ではありません", fix);
     else if (paths.includes(text)) element.report(`ignoredRoutes の値 ${text} が重なっています`, "同じパスは 1 度だけ書いてください。");
@@ -214,7 +220,7 @@ function readIgnoredRoutes(entry: Entry): string[] {
 
 function readExcludes(entry: Entry): Glob[] {
   const globs: Glob[] = [];
-  for (const element of elementsOf(entry, "excludes", "excludes には、除外のパターンを「- e2e/**」のように 1 件以上書いてください。")) {
+  for (const element of optionalElementsOf(entry, "excludes", "excludes には、除外のパターンを「- e2e/**」のように並べて書いてください。")) {
     const text = element.string;
     const problem = text === undefined ? "excludes の値が文字列ではありません" : globProblem(text);
     if (text === undefined || problem !== undefined) element.report(problem!, GLOB_FIX);

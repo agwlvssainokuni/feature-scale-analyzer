@@ -24,10 +24,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class EntrypointDefinitionReaderTest {
 
@@ -162,7 +164,7 @@ class EntrypointDefinitionReaderTest {
     void UTF8でないファイルは最初の行を示して誤りにする() throws IOException {
         Path file = directory.resolve("sjis.yaml");
         Files.write(file, "a: 1\nb: 受注\n".getBytes(java.nio.charset.Charset.forName("Shift_JIS")));
-        Problems problems = new Problems(file);
+        Problems problems = new Problems(null);
         EntrypointDefinitionReader.read(file, problems);
         assertThat(problems.sorted()).singleElement().satisfies(p -> assertThat(p.line()).isEqualTo(2));
     }
@@ -171,10 +173,23 @@ class EntrypointDefinitionReaderTest {
     void BOMと空の文書と拡張子() throws IOException {
         Path file = directory.resolve("bom.yaml");
         Files.write(file, ("\uFEFF" + SHARED).getBytes(StandardCharsets.UTF_8));
-        Problems problems = new Problems(file);
+        Problems problems = new Problems(null);
         assertThat(EntrypointDefinitionReader.read(file, problems)).isNotNull();
         assertThat(readNg("")).singleElement().satisfies(p -> assertThat(p.reason()).isEqualTo("中身がありません。"));
         read("e.csv", "a", problems);
         assertThat(problems.sorted()).singleElement().satisfies(p -> assertThat(p.fix()).contains(".yaml"));
+    }
+
+    /** TypeScript 版のテストも同じファイルを読む。 */
+    @ParameterizedTest
+    @ValueSource(strings = {"accepted", "rejected"})
+    void TypeScript版と同じ例を受け付け_同じ例を誤りにする(String directory) throws IOException {
+        try (Stream<Path> files = Files.list(Path.of("../testdata/definitions", directory))) {
+            assertThat(files).isNotEmpty().allSatisfy(file -> {
+                Problems problems = new Problems(null);
+                EntrypointDefinitionReader.read(file, problems);
+                assertThat(problems.isEmpty()).as("%s %s", file, problems.sorted()).isEqualTo(directory.equals("accepted"));
+            });
+        }
     }
 }

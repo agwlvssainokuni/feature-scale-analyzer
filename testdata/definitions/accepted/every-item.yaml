@@ -1,0 +1,14 @@
+schemaVersion: "1.0"
+features:
+  - featureId: A
+    description: 受注
+    entrypoints:
+      - method: app.A#run
+      - route: /a
+      - unit: src/a.ts#a
+  - featureId: B
+    entrypoints:
+      - method: app.A#run
+      - route: /a
+ignoredRoutes: ["*", /admin]
+excludes: ["**/generated/**", "a?.*"]

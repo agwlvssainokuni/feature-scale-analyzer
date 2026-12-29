@@ -135,7 +135,7 @@ final class MapReader {
             if (item.is(DocNode.Type.BROKEN)) {
                 continue;
             }
-            if (!item.is(DocNode.Type.STRING) || item.text().isEmpty()) {
+            if (!item.is(DocNode.Type.STRING) || item.text().isBlank()) {
                 problems.add(item.line(), itemPath, "空でない文字列ではありません。", fix);
             } else if (values.stream().anyMatch(v -> v.text().equals(item.text()))) {
                 problems.add(item.line(), itemPath, "同じ値が重なっています。", "同じ値は 1 度だけ書いてください。");

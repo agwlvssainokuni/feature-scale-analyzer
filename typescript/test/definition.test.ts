@@ -70,10 +70,10 @@ features:
     assert.deepEqual(reasons(feature("      - route: 3")), ["4: route が空でない文字列ではありません"]);
   });
 
-  test("版は 1 か 1.x。文字列でも数でもよい", () => {
+  test("版は 1 系だけ。文字列でも数でもよい", () => {
     for (const version of ["1", "1.0", "1.10", '"1"', '"1.2"']) parse(`schemaVersion: ${version}\n${feature("      - route: /a")}`);
     for (const version of ["2", '"2.0"', "1.x", "[1]", "true"]) {
-      assert.deepEqual(reasons(`schemaVersion: ${version}\n${feature("      - route: /a")}`), ["1: schemaVersion が 1 か 1.x ではありません"]);
+      assert.deepEqual(reasons(`schemaVersion: ${version}\n${feature("      - route: /a")}`), ["1: schemaVersion が 1 系の版（1・1.0 など）ではありません"]);
     }
   });
 
@@ -191,4 +191,19 @@ test("定義のファイルの拡張子・文字コード・大きさを確か�
   assert.match(reason("missing.yaml"), /読めません（ENOENT）/);
   assert.match(reason("sjis.yaml", new Uint8Array([0x61, 0x3a, 0x20, 0x82, 0xa0])), /UTF-8 ではありません/);
   assert.match(reason("big.yaml", "#".repeat(10 * 1024 * 1024 + 1)), /10 MB を超えています/);
+});
+
+describe("Java 版と共通の例", () => {
+  const root = path.join(import.meta.dirname, "../../testdata/definitions");
+  const examples = (directory: string) => fs.readdirSync(path.join(root, directory)).map((name) => path.join(root, directory, name));
+
+  test("同じ例を受け付ける", () => {
+    assert.notEqual(examples("accepted").length, 0);
+    for (const file of examples("accepted")) assert.equal(loadDefinition(file, file).features[0]?.entrypoints[0]?.kind, "route", file);
+  });
+
+  test("同じ例を誤りにする", () => {
+    assert.notEqual(examples("rejected").length, 0);
+    for (const file of examples("rejected")) assert.notEqual(problemsOf(() => loadDefinition(file, file)).length, 0, file);
+  });
 });

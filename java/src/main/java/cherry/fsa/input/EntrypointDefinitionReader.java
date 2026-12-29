@@ -167,7 +167,7 @@ public final class EntrypointDefinitionReader {
         if (value == null) {
             return;
         }
-        if (value.isEmpty()) {
+        if (value.isBlank()) {
             entry.problem(key, "起点が空です。", fix);
             return;
         }

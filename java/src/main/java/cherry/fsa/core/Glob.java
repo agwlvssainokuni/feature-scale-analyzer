@@ -35,7 +35,7 @@ public final class Glob {
 
     /** 書き方の誤りの理由。正しければ null。 */
     public static String check(String text) {
-        if (text.isEmpty()) {
+        if (text.isBlank()) {
             return "glob が空です。";
         }
         for (char forbidden : FORBIDDEN.toCharArray()) {

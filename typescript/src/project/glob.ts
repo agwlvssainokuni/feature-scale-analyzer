@@ -29,7 +29,7 @@ type Segment = RegExp | "DIRECTORIES";
 
 /** glob の書き方の誤り。正しければ undefined。 */
 export function globProblem(text: string): string | undefined {
-  if (text === "") return "除外のパターンが空です";
+  if (text.trim() === "") return "除外のパターンが空です";
   const unusable = /[[\]{}\\]/.exec(text)?.[0];
   if (unusable !== undefined) return `除外のパターンに使えない文字 ${unusable} があります：${text}`;
   if (text.startsWith("/")) return `除外のパターンが / で始まっています（対象ルートからの相対パスで書きます）：${text}`;

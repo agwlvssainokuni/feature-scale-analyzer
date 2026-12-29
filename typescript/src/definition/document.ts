@@ -51,6 +51,11 @@ export class Entry {
     return isScalar(this.node) && typeof this.node.value === "number" ? this.node.source : undefined;
   }
 
+  /** 値を書いていないか、null を書いたか。 */
+  get isNull(): boolean {
+    return this.node === null || (isScalar(this.node) && this.node.value === null);
+  }
+
   /** 並びの要素。並びでなければ undefined。 */
   get elements(): Entry[] | undefined {
     if (!isSeq(this.node)) return undefined;

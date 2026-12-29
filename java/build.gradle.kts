@@ -73,4 +73,5 @@ tasks.register<Sync>("selfAnalysisClasspath") {
 tasks.test {
     useJUnitPlatform()
     maxHeapSize = "2g"
+    inputs.dir("../testdata")
 }

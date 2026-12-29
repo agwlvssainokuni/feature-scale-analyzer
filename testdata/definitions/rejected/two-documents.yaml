@@ -1,0 +1,11 @@
+features:
+  - featureId: A
+    entrypoints:
+      - method: app.A#run
+      - route: /a
+---
+features:
+  - featureId: A
+    entrypoints:
+      - method: app.A#run
+      - route: /a

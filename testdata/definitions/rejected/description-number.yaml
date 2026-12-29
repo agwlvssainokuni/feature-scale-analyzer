@@ -1,0 +1,6 @@
+features:
+  - featureId: A
+    description: 1
+    entrypoints:
+      - method: app.A#run
+      - route: /a
