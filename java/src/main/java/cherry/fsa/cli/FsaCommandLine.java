@@ -50,12 +50,22 @@ final class FsaCommandLine {
                 .setExpandAtFiles(false)
                 .setOut(console.out())
                 .setErr(console.err())
+                .setColorScheme(CommandLine.Help.defaultColorScheme(ansi()))
                 .setParameterExceptionHandler((e, args) -> argumentError(e))
                 .setExecutionExceptionHandler((e, command, result) -> executionError(e));
         String version = "fsa " + Environment.toolVersion();
         commandLine.getCommandSpec().version(version);
         commandLine.getSubcommands().values().forEach(command -> command.getCommandSpec()
                 .version(version));
+    }
+
+    /**
+     * 使い方に色を付けるのは、画面に出すときだけにする。picocli だけに任せると、Windows の Git Bash では、
+     * ファイルやパイプに書くときにも色の制御文字が入る。
+     */
+    private static CommandLine.Help.Ansi ansi() {
+        java.io.Console terminal = System.console();
+        return terminal != null && terminal.isTerminal() ? CommandLine.Help.Ansi.AUTO : CommandLine.Help.Ansi.OFF;
     }
 
     int run(String... args) {
