@@ -18,6 +18,8 @@ package cherry.fsa.cli;
 
 import java.io.PrintStream;
 import java.io.PrintWriter;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -35,6 +37,16 @@ public final class Main {
     }
 
     private static PrintWriter writer(PrintStream stream) {
-        return new PrintWriter(stream, true, stream.charset());
+        return new PrintWriter(stream, true, charset(stream.charset()));
+    }
+
+    /**
+     * 画面に書く文字コード。OS に合わせるが、日本語を表せないとき（英語の Windows や、LANG=C の Linux）は、
+     * すべて ? になってしまうので UTF-8 にする。
+     */
+    static Charset charset(Charset environment) {
+        return environment.canEncode() && environment.newEncoder().canEncode("日本語：")
+                ? environment
+                : StandardCharsets.UTF_8;
     }
 }
