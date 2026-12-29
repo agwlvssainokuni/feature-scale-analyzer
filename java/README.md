@@ -16,7 +16,7 @@ Java 25 以上が要ります。`java/` で実行可能 JAR を作ります。
 ./gradlew bootJar
 ```
 
-以下では `java -jar build/libs/feature-scale-analyzer-0.1.0.jar` を `fsa` と書きます。
+以下では `java -jar build/libs/feature-scale-analyzer-java-0.0.0.jar` を `fsa` と書きます。
 
 付属の小さなアプリで試せます。
 

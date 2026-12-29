@@ -38,7 +38,7 @@ import { MarkdownWriter, codeSpan, number, text } from "./markdown.ts";
 import { formatTime } from "./runDirectory.ts";
 
 /** ツールの版。結果の数え方が変わったことを、レポートから分かるようにする。 */
-export const TOOL_VERSION = "0.1.0";
+export const TOOL_VERSION = "0.0.0";
 
 /** 未解決の呼び出しを、理由ごとにレポートに載せる数。全件は JSON に書く。 */
 export const SHOWN_CALLS = 50;

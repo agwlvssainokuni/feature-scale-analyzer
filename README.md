@@ -30,7 +30,7 @@ features:
 # Java
 cd java
 ./gradlew bootJar
-java -jar build/libs/feature-scale-analyzer-0.1.0.jar analyze \
+java -jar build/libs/feature-scale-analyzer-java-0.0.0.jar analyze \
   --project-root ../../my-app/backend --entrypoints ../../my-app/fsa.yaml
 
 # TypeScript

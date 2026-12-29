@@ -1,1 +1,1 @@
-rootProject.name = "feature-scale-analyzer"
+rootProject.name = "feature-scale-analyzer-java"
