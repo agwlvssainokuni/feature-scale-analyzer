@@ -113,7 +113,7 @@ node dist/fsa.mjs analyze --project-root . --entrypoints samples/self-analysis/e
 - **パッケージで使う**：`npm pack` で作った `.tgz` を入れると、`typescript` も一緒に入り、`fsa` コマンドで動きます。
 
   ```sh
-  npm install ./feature-scale-analyzer-typescript-0.0.0.tgz
+  npm install ./feature-scale-analyzer-typescript-0.1.0.tgz
   npx fsa analyze --project-root <対象> --entrypoints <定義>
   ```
 

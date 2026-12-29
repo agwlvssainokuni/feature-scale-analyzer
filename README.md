@@ -75,6 +75,7 @@ fsa --version
 1. 版を直して `main` に push します。2 つのツールで同じ版にします。
    - Java：`java/build.gradle.kts` の `version`
    - TypeScript：`typescript/` で `npm version --no-git-tag-version <版>` を実行し、`src/core/version.ts` も同じ版にします。
+   - 文書：両方の `docs/specification.md` の冒頭と、`typescript/README.md` の `.tgz` の名前
 2. `v<版>` のタグを付けて push します（例：`git tag v0.1.0 && git push origin v0.1.0`）。タグと版が違えば止まり、テストが通れば Releases に公開します（[`release.yml`](.github/workflows/release.yml)）。
 
 ## ライセンス

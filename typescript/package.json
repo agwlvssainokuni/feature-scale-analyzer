@@ -1,6 +1,6 @@
 {
   "name": "feature-scale-analyzer-typescript",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "TypeScript のソースコードを読み、機能ごとのコードの規模を計測するコマンドラインのツール（fsa）",
   "license": "Apache-2.0",
