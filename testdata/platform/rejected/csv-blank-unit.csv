@@ -1,0 +1,3 @@
+id,granularity,matchBy,pattern
+a,FILE,GLOB,a/**
+b,UNIT,SIGNATURE,

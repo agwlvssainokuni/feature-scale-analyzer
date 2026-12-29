@@ -106,7 +106,7 @@ fsa analyze --config samples/self-analysis/fsa.yaml
 
 ## 基盤コード定義
 
-どの機能の規模にも入れない共通のコードを書きます。ファイル・クラス・メソッドの単位で指定できます。
+どの機能の規模にも入れない共通のコードを書きます。ファイル・クラス・メソッドの単位で指定できます。TypeScript 版と共通の形式で、すべての書き方は[基盤コード定義の形式](../docs/platform-format.md)にあります。
 
 ```yaml
 schemaVersion: "1.0"
@@ -128,7 +128,7 @@ rules:
 ## 文書
 
 - [仕様書](docs/specification.md)：数え方、出力の形式、診断、制限
-- [エントリポイント定義の形式](../docs/definition-format.md)
+- [エントリポイント定義の形式](../docs/definition-format.md)・[基盤コード定義の形式](../docs/platform-format.md)
 
 ## 開発
 

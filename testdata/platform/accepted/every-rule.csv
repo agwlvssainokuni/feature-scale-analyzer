@@ -1,0 +1,9 @@
+id,granularity,matchBy,pattern
+common,FILE,GLOB,**/common/**
+
+,CLASS,PACKAGE,com.example.support
+,CLASS,FQCN,com.example.Outer$Inner
+,CLASS,SUFFIX,Util
+,CLASS,ANNOTATION,com.example.Shared
+,METHOD,SIGNATURE,"com.example.order.OrderService#audit(java.lang.String,int)"
+,UNIT,SIGNATURE,src/app/Layout.tsx#Layout

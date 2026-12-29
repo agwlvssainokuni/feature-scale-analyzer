@@ -1,0 +1,3 @@
+rules:
+  - file: "a/**"
+  - unit: 1

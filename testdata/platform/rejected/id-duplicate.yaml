@@ -1,0 +1,5 @@
+rules:
+  - id: a
+    file: "a/**"
+  - id: a
+    file: "b/**"

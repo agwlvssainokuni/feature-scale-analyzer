@@ -28,18 +28,25 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** 基盤コード定義（YAML・JSON・CSV）を読む。どの形式でも、同じ内容なら同じ規則の並びになる。 */
+/**
+ * 基盤コード定義（YAML・JSON・CSV）を読む。どの形式でも、同じ内容なら同じ規則の並びになる。
+ *
+ * <p>形式は TypeScript 版と共通で、TypeScript の関数の規則（{@code unit}）は形だけ見て読み飛ばす。
+ */
 public final class PlatformRuleReader {
 
-    private static final List<String> RULE_KEYS = List.of("id", "file", "class", "method");
+    private static final List<String> RULE_KEYS = List.of("id", "file", "class", "method", "unit");
     private static final List<String> CLASS_KEYS = List.of("package", "fqcn", "suffix", "annotation");
     private static final List<String> CSV_HEADER = List.of("id", "granularity", "matchBy", "pattern");
-    private static final String TARGET_FIX = "file・class・method のどれか 1 つだけを書いてください（2 つ当てたいときは規則を分けます）。";
+    private static final String TARGET_FIX = "file・class・method・unit のどれか 1 つだけを書いてください（2 つ当てたいときは規則を分けます）。";
+    private static final String UNIT_FIX = "TypeScript の関数を「unit: src/app/Layout.tsx#Layout」の形で書いてください。";
     private static final String CLASS_FIX = "class には package・fqcn・suffix・annotation のどれか 1 つだけを書いてください。";
 
     private final Problems problems;
     private final List<PlatformRule> rules = new ArrayList<>();
     private final Set<String> ids = new HashSet<>();
+    private int written;
+    private int skipped;
 
     private PlatformRuleReader(Problems problems) {
         this.problems = problems;
@@ -68,6 +75,13 @@ public final class PlatformRuleReader {
                     "基盤コード定義として読めない拡張子です。",
                     "基盤コード定義は YAML（.yaml・.yml）・JSON（.json）・CSV（.csv）のどれかで書き、その拡張子を付けてください。");
         }
+        if (reader.skipped > 0 && reader.skipped == reader.written) {
+            problems.add(
+                    null,
+                    null,
+                    "Java の規則が 1 つもありません（定義を取り違えていませんか）。",
+                    "file・class・method の規則を書いてください（unit は TypeScript 版だけが使います）。");
+        }
         return List.copyOf(reader.rules);
     }
 
@@ -82,6 +96,7 @@ public final class PlatformRuleReader {
             return;
         }
         List<DocNode> items = map.list("rules", fix);
+        written = items.size();
         for (int i = 0; i < items.size(); i++) {
             String path = "rules[" + i + "]";
             MapReader rule = MapReader.of(items.get(i), path, RULE_KEYS, problems);
@@ -96,12 +111,18 @@ public final class PlatformRuleReader {
         List<String> targets =
                 RULE_KEYS.stream().skip(1).filter(rule::has).toList();
         if (targets.size() != 1) {
-            problems.add(rule.line(), path, "file・class・method のちょうど 1 つが書かれていません。", TARGET_FIX);
+            problems.add(rule.line(), path, "file・class・method・unit のちょうど 1 つが書かれていません。", TARGET_FIX);
             return;
         }
         switch (targets.getFirst()) {
             case "file" -> add(rule, "file", id, MatchBy.GLOB);
             case "method" -> add(rule, "method", id, MatchBy.SIGNATURE);
+            case "unit" -> {
+                String pattern = rule.string("unit", UNIT_FIX);
+                if (pattern != null) {
+                    skipUnit(pattern, rule.get("unit").line(), rule.itemPath("unit"));
+                }
+            }
             default -> {
                 MapReader byClass = MapReader.of(rule.get("class"), path + ".class", CLASS_KEYS, problems);
                 if (byClass == null) {
@@ -117,6 +138,13 @@ public final class PlatformRuleReader {
                 }
             }
         }
+    }
+
+    private void skipUnit(String pattern, int line, String item) {
+        if (pattern.isBlank()) {
+            problems.add(line, item, "unit が空です。", UNIT_FIX);
+        }
+        skipped++;
     }
 
     private void add(MapReader map, String key, String id, MatchBy matchBy) {
@@ -146,6 +174,7 @@ public final class PlatformRuleReader {
             problems.add(rows.getFirst().line(), null, "見出しの行が正しくありません。", headerFix);
             return;
         }
+        written = rows.size() - 1;
         for (int i = 1; i < rows.size(); i++) {
             csvRule(rows.get(i), i);
         }
@@ -162,6 +191,10 @@ public final class PlatformRuleReader {
             return;
         }
         String id = ruleId(values.get(0).isEmpty() ? null : values.get(0), number, row.line(), "id");
+        if (values.get(1).equals("UNIT") && values.get(2).equals("SIGNATURE")) {
+            skipUnit(values.get(3), row.line(), "pattern");
+            return;
+        }
         for (MatchBy matchBy : MatchBy.values()) {
             if (matchBy.granularity().name().equals(values.get(1))
                     && matchBy.name().equals(values.get(2))) {
@@ -174,7 +207,7 @@ public final class PlatformRuleReader {
                 "granularity",
                 "粒度と当て方の組「" + DisplayText.quote(values.get(1)) + ","
                         + DisplayText.quote(values.get(2)) + "」が正しくありません。",
-                "FILE,GLOB・CLASS,FQCN・CLASS,PACKAGE・CLASS,SUFFIX・CLASS,ANNOTATION・METHOD,SIGNATURE のどれかを書いてください。");
+                "FILE,GLOB・CLASS,FQCN・CLASS,PACKAGE・CLASS,SUFFIX・CLASS,ANNOTATION・METHOD,SIGNATURE・UNIT,SIGNATURE のどれかを書いてください。");
     }
 
     /** 書かれた id か、省いたときの {@code rule-<番号>}。 */

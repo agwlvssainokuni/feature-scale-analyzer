@@ -1,0 +1,3 @@
+rules:
+  - file: "a/**"
+  - class: { suffix: Util, package: a.b }

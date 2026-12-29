@@ -143,41 +143,10 @@ Java 25 以上で動きます。
 
 ### 4.2 基盤コード定義
 
-どの機能の規模にも入れないコードを決めます。
+どの機能の規模にも入れないコードを決めます。TypeScript 版と共通の[基盤コード定義の形式](../../docs/platform-format.md)で書きます。
 
-```yaml
-schemaVersion: "1.0"
-rules:
-  - id: common                                        # 任意。省くと rule-<並びの番号>
-    file: "**/common/**"
-  - class: { package: com.example.support }
-  - class: { fqcn: "com.example.Outer$Inner" }
-  - class: { suffix: Util }
-  - class: { annotation: org.springframework.context.annotation.Configuration }
-  - method: com.example.order.OrderService#audit
-```
-
-CSV でも書けます。
-
-```csv
-id,granularity,matchBy,pattern
-common,FILE,GLOB,**/common/**
-,CLASS,SUFFIX,Util
-,METHOD,SIGNATURE,"com.example.order.OrderService#audit(java.lang.String,int)"
-```
-
-| YAML・JSON | CSV | 当てはまるもの |
-|---|---|---|
-| `file` | `FILE,GLOB` | 相対パスが glob に当てはまるファイル |
-| `class.package` | `CLASS,PACKAGE` | そのパッケージと、その下のパッケージの型 |
-| `class.fqcn` | `CLASS,FQCN` | その型と、その入れ子の型 |
-| `class.suffix` | `CLASS,SUFFIX` | 単純名がその文字列で終わる型 |
-| `class.annotation` | `CLASS,ANNOTATION` | そのアノテーションが直接付いた型 |
-| `method` | `METHOD,SIGNATURE` | セレクタに当てはまるメソッド |
-
-- `id` は英数字・`_`・`-` の 1〜64 文字で、省いたときに振るものも含めて一意にします。
-- 複数の規則に当てはまる行は、1 つの規則にだけ数えます。ファイル単位の規則を先に見て、その中では書いた順で最初のものにします。
-- ファイル単位の規則は、ファイルのすべての行（解析不可のファイルを含む）に当てはまります。クラスとメソッドの規則は、メソッドの行にだけ当てはまります。メソッドの外の行は、[10.1](#101-行の行き先) の比で基盤の枠にも分かれます。
+- 使うのは `file`・`class`・`method` の規則です。`unit`（TypeScript の関数）は読み飛ばします。
+- `file` の規則は、解析不可のファイルにも当てはまります。`class` と `method` の規則は、メソッドの行にだけ当てはまります。メソッドの外の行は、[10.1](#101-行の行き先) の比で基盤の枠にも分かれます。
 
 ## 5. 対象のファイル
 

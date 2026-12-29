@@ -1,0 +1,10 @@
+schemaVersion: "1.0"
+rules:
+  - id: common
+    file: "**/common/**"
+  - class: { package: com.example.support }
+  - class: { fqcn: "com.example.Outer$Inner" }
+  - class: { suffix: Util }
+  - class: { annotation: com.example.Shared }
+  - method: com.example.order.OrderService#audit
+  - unit: src/app/Layout.tsx#Layout

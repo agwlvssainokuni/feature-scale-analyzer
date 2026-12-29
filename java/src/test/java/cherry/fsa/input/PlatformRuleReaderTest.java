@@ -24,8 +24,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PlatformRuleReaderTest {
 
@@ -78,6 +81,35 @@ class PlatformRuleReaderTest {
                 .isEqualTo(summary(json));
         assertThat(yaml).extracting(PlatformRule::matchBy).startsWith(MatchBy.GLOB, MatchBy.SUFFIX);
         assertThat(csv).extracting(PlatformRule::line).containsExactly(2, 4, 5, 6);
+    }
+
+    @Test
+    void TypeScriptの規則は_番号だけ数えて読み飛ばす() throws IOException {
+        List<PlatformRule> yaml = read("p.yaml", """
+                rules:
+                  - unit: src/app/Layout.tsx#Layout
+                  - class: { suffix: Util }
+                """);
+        List<PlatformRule> csv = read("p.csv", """
+                id,granularity,matchBy,pattern
+                ,UNIT,SIGNATURE,src/app/Layout.tsx#Layout
+                ,CLASS,SUFFIX,Util
+                """);
+        assertThat(problems.sorted()).isEmpty();
+        assertThat(summary(yaml)).containsExactly("rule-2 SUFFIX Util").isEqualTo(summary(csv));
+    }
+
+    /** TypeScript 版のテストも同じファイルを読む。 */
+    @ParameterizedTest
+    @ValueSource(strings = {"accepted", "rejected"})
+    void TypeScript版と同じ例を受け付け_同じ例を誤りにする(String kind) throws IOException {
+        try (Stream<Path> files = Files.list(Path.of("../testdata/platform", kind))) {
+            assertThat(files).isNotEmpty().allSatisfy(file -> {
+                Problems found = new Problems(null);
+                PlatformRuleReader.read(file, found);
+                assertThat(found.isEmpty()).as("%s %s", file, found.sorted()).isEqualTo(kind.equals("accepted"));
+            });
+        }
     }
 
     @Test
