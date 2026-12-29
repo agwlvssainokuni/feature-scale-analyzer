@@ -17,6 +17,7 @@ import { ALLOCATION_MODES } from "./allocation/allocate.ts";
 import type { AllocationMode } from "./allocation/allocate.ts";
 import { InputError } from "./core/problems.ts";
 import type { Problem } from "./core/problems.ts";
+import { TOOL_VERSION } from "./core/version.ts";
 import { OUTPUT_FORMATS } from "./output/results.ts";
 import type { OutputFormat } from "./output/results.ts";
 import { Exclude, GLOB_FIX, globProblem } from "./project/glob.ts";
@@ -48,12 +49,12 @@ export interface SuggestOptions {
   excludes: Exclude[];
 }
 
-/** 読み取ったコマンド。help は、使い方を尋ねられたとき。 */
+/** 読み取ったコマンド。show は、使い方か版を尋ねられたときで、text を表示するだけで終わる。 */
 export type Command =
   | { name: "analyze"; options: AnalyzeOptions }
   | { name: "report"; options: ReportOptions }
   | { name: "suggest-entrypoints"; options: SuggestOptions }
-  | { name: "help"; text: string };
+  | { name: "show"; text: string };
 
 interface Option {
   /** 値の呼び名。 */
@@ -153,7 +154,7 @@ const COMMANDS: Readonly<Record<string, CommandSpec>> = {
 function overview(): string {
   const width = Math.max(...Object.keys(COMMANDS).map((name) => name.length));
   const lines = Object.entries(COMMANDS).map(([name, { summary }]) => `  ${name.padEnd(width)}  ${summary}\n`);
-  return `使い方：fsa <サブコマンド> [引数]...\n${lines.join("")}引数は fsa <サブコマンド> --help で確かめられます。\n`;
+  return `使い方：fsa <サブコマンド> [引数]...\n${lines.join("")}引数は fsa <サブコマンド> --help で、版は fsa --version で確かめられます。\n`;
 }
 
 function usageOf(name: string, { summary, options }: CommandSpec): string {
@@ -199,7 +200,8 @@ export function parseCommand(argv: readonly string[]): Command {
   const names = Object.keys(COMMANDS).join("・");
   const [name, ...rest] = argv;
   if (name === undefined) return fail(`サブコマンドがありません。使えるサブコマンドは ${names} です`, "使い方を fsa --help で確かめてください。");
-  if (isHelp(name)) return { name: "help", text: overview() };
+  const asked = readInquiry(name, overview);
+  if (asked) return asked;
   const spec = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!spec) return fail(`知らないサブコマンドです：${name}。使えるサブコマンドは ${names} です`, "使い方を fsa --help で確かめてください。");
 
@@ -207,7 +209,8 @@ export function parseCommand(argv: readonly string[]): Command {
   const values = new Map<string, string[]>();
   while (rest.length > 0) {
     const argument = rest.shift()!;
-    if (isHelp(argument)) return { name: "help", text: usageOf(name, spec) };
+    const askedHere = readInquiry(argument, () => usageOf(name, spec));
+    if (askedHere) return askedHere;
     const [, written = argument, attached] = /^(--[^=]*)=(.*)$/s.exec(argument) ?? [];
     const option = Object.hasOwn(spec.options, written) ? spec.options[written] : undefined;
     if (!option) return fail(`知らない引数です：${argument}`, fix, written);
@@ -223,8 +226,11 @@ export function parseCommand(argv: readonly string[]): Command {
   return spec.read(new Values(values, fix));
 }
 
-function isHelp(argument: string): boolean {
-  return argument === "--help" || argument === "-h";
+/** 使い方か版を尋ねる引数なら、その答え。 */
+function readInquiry(argument: string, usage: () => string): Command | undefined {
+  if (argument === "--help" || argument === "-h") return { name: "show", text: usage() };
+  if (argument === "--version" || argument === "-V") return { name: "show", text: `fsa ${TOOL_VERSION}\n` };
+  return undefined;
 }
 
 function readFormats(text: string): OutputFormat[] {

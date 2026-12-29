@@ -14,5 +14,5 @@
  * limitations under the License.
  */
 
-/** ツールの版。結果の数え方が変わったことを、出力から分かるようにする。 */
+/** ツールの版（package.json の version と同じ）。結果の数え方が変わったことを、出力から分かるようにする。 */
 export const TOOL_VERSION = "0.0.0";

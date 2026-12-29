@@ -70,7 +70,7 @@ node dist/fsa.mjs <サブコマンド> [引数]...
 | `report` | 保存してある実行の、按分と出力だけをやり直す（[13 章](#13-report)） |
 | `suggest-entrypoints` | 画面のルートを拾い、エントリポイント定義のひな形を書く（[14 章](#14-suggest-entrypoints)） |
 
-`fsa --help` と `fsa <サブコマンド> --help` で使い方を表示します。
+`--help`（`-h`）で使い方を、`--version`（`-V`）で版を表示します。どちらも、サブコマンドの後ろにも書けます。
 
 ### `analyze` の引数
 

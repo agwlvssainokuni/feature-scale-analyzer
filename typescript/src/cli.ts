@@ -38,7 +38,7 @@ export function main(argv: readonly string[], env: Environment): number {
   try {
     const command = parseCommand(argv);
     switch (command.name) {
-      case "help":
+      case "show":
         env.stdout(command.text);
         return EXIT_OK;
       case "suggest-entrypoints":

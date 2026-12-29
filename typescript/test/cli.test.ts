@@ -322,6 +322,14 @@ describe("終了コード", () => {
     }
   });
 
+  test("版を標準出力に書いて 0。package.json の版と同じ", () => {
+    const { version } = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../package.json"), "utf8")) as { version: string };
+    for (const args of [["--version"], ["-V"], ["analyze", "--version"], ["report", "-V"], ["suggest-entrypoints", "--project-root", SHOP, "--version"]]) {
+      const { code, stdout, stderr, results } = run(args);
+      assert.deepEqual([code, stdout, stderr, results], [EXIT_OK, `fsa ${version}\n`, "", undefined], args.join(" "));
+    }
+  });
+
   test("総量が合わなければ、結果をすべて書いたうえで 2", () => {
     const { code, stdout, results } = run(shop(), {
       allocate: (input) => {
