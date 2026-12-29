@@ -1,0 +1,95 @@
+# fsa（TypeScript 版）
+
+TypeScript のプログラムの**機能ごとのコードの規模**（code・comment・blank の行数）を数えるコマンドラインのツールです。主に、React と React Router で作った画面のアプリを対象にします。
+
+機能を画面のルートか関数で定義すると、そこから呼び出しをたどり、ソースの全行を機能に割り振ります。複数の機能が使うコードは、使う機能の数で等しく分けます。型・定数・画面の文言も、使う機能に割り振ります。
+
+- **総量が合います**：「各機能の合計 ＋ 未到達などの枠 ＝ ソース全体の行数」を、実行のたびに正確な分数で確かめます。
+- **推測しません**：呼び出し先が決まらないところは、未解決としてレポートに並べます。
+- **手元だけで終わります**：解析するプロジェクトは読むだけで、ビルドもせず、コードや結果を外部へ送りません。
+
+## 使い方
+
+Node.js 24 以上が要ります。ビルドは要りません。`typescript/` で依存を入れます。
+
+```sh
+npm ci
+```
+
+付属の小さなアプリで試せます。
+
+```sh
+node src/cli.ts analyze \
+  --project-root test/fixtures/shop \
+  --entrypoints test/fixtures/shop/entrypoints.yaml
+```
+
+`fsa-out/<実行 ID>/report.md` に、次のような表ができます（列は一部です）。
+
+| 機能 | 説明 | code | comment | blank | 到達した単位 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| CUSTOMERS | 顧客の一覧 | 40.38 | 3.50 | 7.25 | 7 |
+| ORDERS | 受注の一覧と CSV の出力 | 53.63 | 4.50 | 10.25 | 9 |
+
+### 自分のプロジェクトを測る
+
+1. 測るプロジェクトの依存を入れておきます（`npm ci` など）。型の情報がないと、たどれない呼び出しが増えます。
+2. 機能の定義を YAML か JSON で書きます。Java 版と共通の形式で、すべての項目は[エントリポイント定義の形式](../docs/definition-format.md)にあります。
+
+   ```yaml
+   schemaVersion: "1.0"
+   features:
+     - featureId: orders
+       description: 受注の一覧と詳細
+       entrypoints:
+         - route: /orders                                  # 画面のルート
+         - route: /orders/:id
+         - unit: src/features/orders/exportCsv.ts#exportCsv  # 関数（<相対パス>#<名前>）
+   ignoredRoutes:              # わざとどの機能にも入れないルート
+     - "*"
+   excludes:                   # 数えないファイル
+     - e2e/**
+     - vite.config.ts
+   ```
+
+3. `tsconfig.json` のあるディレクトリを `--project-root` に指定して実行します。
+
+   ```sh
+   node src/cli.ts analyze --project-root ../../my-app --entrypoints my-app.yaml
+   ```
+
+| 引数 | 意味 | 既定 |
+| --- | --- | --- |
+| `--project-root` | 解析するプロジェクトのディレクトリ（必須） | |
+| `--entrypoints` | 機能の定義の YAML か JSON（必須） | |
+| `--output-dir` | 出力先 | `./fsa-out` |
+| `--exclude` | 数えないファイルの glob。何度でも書ける | なし |
+
+終了コードは、0 が正常、1 が入力の誤り、2 が総量の不一致、3 が内部エラーです。
+
+実際のアプリの定義の例が [`samples/`](samples/) にあります。
+
+## 結果の見方
+
+まず、レポートの次の 2 か所を確かめてください。
+
+- **3 章の「未到達のファイル」**：どの機能からも届かなかったコードです。使っていないコードのほか、アプリの枠（共通のレイアウトなど）や、割り当て漏れの画面のコードも入ります。
+- **4 章の「要確認」**：割り当て漏れのルート、見つからなかった起点、呼び出し先を決められなかったところです。定義を直して測り直すと、未到達が減ります。
+
+読めないルートの書き方などの制限は、仕様書の[制限](docs/specification.md#13-制限)にあります。
+
+## 文書
+
+- [仕様書](docs/specification.md)：数え方、出力の形式、警告、制限
+- [エントリポイント定義の形式](../docs/definition-format.md)
+
+## 開発
+
+```sh
+npm run typecheck   # 型の確かめ
+npm test            # テスト
+```
+
+## ライセンス
+
+[Apache License 2.0](../LICENSE)
