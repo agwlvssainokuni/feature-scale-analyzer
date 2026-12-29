@@ -16,7 +16,6 @@
 
 package cherry.fsa.graph;
 
-import cherry.fsa.data.CallSite;
 import static cherry.fsa.graph.Graphs.from;
 import static cherry.fsa.graph.Graphs.unresolved;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import cherry.fsa.core.DiagnosticKind;
 import cherry.fsa.core.MethodSignature;
 import cherry.fsa.core.Severity;
+import cherry.fsa.data.CallSite;
 import cherry.fsa.measure.DeepStack;
 import cherry.fsa.measure.Structure;
 import com.github.javaparser.ast.Node;
@@ -32,6 +32,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -410,6 +413,32 @@ class CallGraphBuilderTest {
         assertThat(graph.diagnostics())
                 .singleElement()
                 .satisfies(d -> assertThat(d.kind()).isEqualTo(DiagnosticKind.CLASSPATH_ENTRY_SKIPPED));
+    }
+
+    @Test
+    void 依存JARのbridgeメソッドで解決に失敗しない(@TempDir Path directory) throws Exception {
+        Path lib = Files.writeString(directory.resolve("Rows.java"), """
+                package lib;
+                public interface Rows<T, K> extends Base<T, K> { java.util.List<T> find(Iterable<K> keys); }
+                interface Base<T, K> { Iterable<T> find(Iterable<K> keys); }
+                """);
+        assertThat(ToolProvider.getSystemJavaCompiler()
+                        .run(null, null, null, "-d", directory.toString(), lib.toString()))
+                .isZero();
+        Path jar = directory.resolve("lib.jar");
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(jar))) {
+            for (String name : List.of("lib/Rows.class", "lib/Base.class")) {
+                out.putNextEntry(new ZipEntry(name));
+                out.write(Files.readAllBytes(directory.resolve(name)));
+            }
+        }
+        // 候補の順序は呼び出しごとに変わりうるので、くり返して確かめる
+        String source = "interface Users extends lib.Rows<String, Long> {}\n"
+                + "class Use { void run(Users users, java.util.List<Long> ids) { "
+                + "users.find(ids).size(); ".repeat(50) + "} }\n";
+        CallGraph graph = Graphs.of(source, jar);
+        assertThat(graph.unresolved()).isEmpty();
+        assertThat(graph.externalCallCount()).isEqualTo(100);
     }
 
     @Test
