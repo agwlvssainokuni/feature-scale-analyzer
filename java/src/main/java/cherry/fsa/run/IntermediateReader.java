@@ -264,6 +264,8 @@ public final class IntermediateReader {
 
     private FileMeasure file(RowReader row, Map<String, Integer> lineByFile) throws BadRowException {
         String path = row.text("relativePath");
+        // この行のほかの項目に誤りがあっても、methods.jsonl の行を「ないファイル」としないよう先に覚える
+        lineByFile.put(path, row.line());
         boolean parsed =
                 switch (row.text("parseStatus")) {
                     case "PARSED" -> true;
@@ -278,7 +280,6 @@ public final class IntermediateReader {
         if (!inMethod.plus(outside).plus(unattributed).equals(totals)) {
             throw new BadRowException("totals", "行数の合計が、内訳の和と違います。");
         }
-        lineByFile.put(path, row.line());
         return new FileMeasure(
                 path,
                 row.text("module"),
