@@ -181,6 +181,17 @@ export class Codebase {
     return this.symbols.get(name);
   }
 
+  /** たくさんの名前の記号を、まとめて尋ねておく（1 つずつ尋ねるより速い）。 */
+  prepareSymbols(names: readonly ts.Node[]): void {
+    const unknown = names.filter((name) => !this.symbols.has(name) && !ts.isShorthandPropertyAssignment(name.parent));
+    if (unknown.length === 0) return;
+    try {
+      for (const [i, symbol] of this.checker.getSymbolAtLocation(unknown).entries()) this.symbols.set(unknown[i]!, this.withoutAlias(symbol));
+    } catch {
+      // まとめて答えられなければ、使うときに 1 つずつ尋ねる。
+    }
+  }
+
   withoutAlias(symbol: ts.Symbol | undefined): ts.Symbol | undefined {
     return symbol && (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? this.checker.getAliasedSymbol(symbol) : symbol;
   }
