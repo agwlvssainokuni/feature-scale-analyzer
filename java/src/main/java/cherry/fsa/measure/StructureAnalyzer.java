@@ -60,6 +60,8 @@ import java.util.TreeMap;
 public final class StructureAnalyzer {
 
     private static final int MAX_NESTING = 1_000;
+    /** 解析できなかった理由の長さ（文字数）。ソースの断片を含むことがあるため。 */
+    private static final int MAX_REASON = 2_000;
 
     /** 名前の重なりを区別する前の型。 */
     private record RawType(
@@ -182,7 +184,8 @@ public final class StructureAnalyzer {
     }
 
     private static String firstLine(String text) {
-        return text.lines().findFirst().orElse("").strip();
+        String line = text.lines().findFirst().orElse("").strip();
+        return line.length() <= MAX_REASON ? line : line.substring(0, MAX_REASON) + "…";
     }
 
     private FileMeasure measure(SourceText source) {

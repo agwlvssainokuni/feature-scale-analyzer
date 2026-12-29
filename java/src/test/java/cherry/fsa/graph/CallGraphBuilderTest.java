@@ -422,23 +422,6 @@ class CallGraphBuilderTest {
     }
 
     @Test
-    void 差し込み口の呼び出しは_ソースのメソッドをつなぐ新しいものだけを足す() throws Exception {
-        Structure structure = Graphs.structure("class A { void a() { b(); } void b() {} void c() {} }\n");
-        MethodSignature a = MethodSignature.parse("p.A#a()");
-        MethodSignature c = MethodSignature.parse("p.A#c()");
-        CallEdgeContributor contributor = (s, graph) -> List.of(
-                new CallSite("p/All.java", 9, 1, a, c, 1),
-                new CallSite("p/All.java", 9, 1, a, c, 1),
-                new CallSite("p/All.java", 9, 1, a, MethodSignature.parse("x.Y#z()"), 1));
-        CallGraph graph =
-                DeepStack.call(() -> CallGraphBuilder.build(structure, List.of(), List.of(contributor)));
-        assertThat(from(graph, "A#a")).containsExactly("A#b() 1", "A#c() 1");
-        assertThat(graph.diagnostics())
-                .extracting(d -> d.message().replaceAll(".*: ", ""))
-                .containsExactly("call site already exists", "callee is not a source method");
-    }
-
-    @Test
     void 長い式でもあふれない() throws Exception {
         CallGraph graph = Graphs.of("class A { String m() { return m()" + " + \"b\"".repeat(20_000) + "; } }\n");
         assertThat(from(graph, "A#m")).containsExactly("A#m() 1");

@@ -23,46 +23,29 @@ import cherry.fsa.data.CallSite;
 import cherry.fsa.data.UnresolvedCall;
 import cherry.fsa.data.UnresolvedReason;
 import cherry.fsa.graph.CallResolver.Outcome;
-import cherry.fsa.measure.MethodUnit;
 import cherry.fsa.measure.Structure;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /** コールグラフを作る。{@link cherry.fsa.measure.DeepStack} のスレッドの上で動かす。 */
 public final class CallGraphBuilder {
 
-    /** 呼び出し箇所が 1 つに決まる組。 */
-    private record Edge(String callSiteId, MethodSignature caller, MethodSignature callee) {
-        static Edge of(CallSite site) {
-            return new Edge(site.id(), site.caller(), site.callee());
-        }
-    }
-
     private final Structure structure;
     private final List<Path> classpath;
-    private final List<CallEdgeContributor> contributors;
 
     private final List<CallSite> callSites = new ArrayList<>();
     private final List<UnresolvedCall> unresolved = new ArrayList<>();
     private final List<Diagnostic> classpathDiagnostics = new ArrayList<>();
     private long externalCalls;
 
-    private CallGraphBuilder(Structure structure, List<Path> classpath, List<CallEdgeContributor> contributors) {
+    private CallGraphBuilder(Structure structure, List<Path> classpath) {
         this.structure = structure;
         this.classpath = classpath;
-        this.contributors = contributors;
     }
 
     public static CallGraph build(Structure structure, List<Path> classpath) {
-        return build(structure, classpath, List.of());
-    }
-
-    /** @param contributors 呼び出しを補う部品。登録の順に呼ぶ */
-    static CallGraph build(Structure structure, List<Path> classpath, List<CallEdgeContributor> contributors) {
-        return new CallGraphBuilder(structure, classpath, contributors).build();
+        return new CallGraphBuilder(structure, classpath).build();
     }
 
     private CallGraph build() {
@@ -80,16 +63,12 @@ public final class CallGraphBuilder {
         unresolved.sort(UnresolvedCall.ORDER);
         List<Diagnostic> diagnostics = new ArrayList<>(classpathDiagnostics);
         unresolved.forEach(call -> diagnostics.add(diagnosticOf(call)));
-        CallGraph graph = new CallGraph(
+        return new CallGraph(
                 List.copyOf(callSites),
                 List.copyOf(unresolved),
                 syntheticMethods,
                 externalCalls,
                 List.copyOf(diagnostics));
-        for (CallEdgeContributor contributor : contributors) {
-            graph = extended(graph, contributor.contribute(structure, graph));
-        }
-        return graph;
     }
 
     private void record(CallExpression call, Outcome outcome) {
@@ -138,39 +117,5 @@ public final class CallGraphBuilder {
         return call.reason() == UnresolvedReason.NOT_IN_SOURCE
                 ? Diagnostic.info(DiagnosticKind.CALL_UNRESOLVED, call.relativePath(), call.line(), message)
                 : Diagnostic.warning(DiagnosticKind.CALL_UNRESOLVED, call.relativePath(), call.line(), message);
-    }
-
-    /** 差し込み口が返した呼び出し箇所のうち、ソースのメソッドをつなぐ新しいものだけを足す。 */
-    private CallGraph extended(CallGraph graph, List<CallSite> contributed) {
-        Set<MethodSignature> known = new HashSet<>(graph.syntheticMethods());
-        structure.methods().stream().map(MethodUnit::signature).forEach(known::add);
-        Set<Edge> edges = new HashSet<>();
-        graph.callSites().forEach(site -> edges.add(Edge.of(site)));
-        List<CallSite> sites = new ArrayList<>(graph.callSites());
-        List<Diagnostic> diagnostics = new ArrayList<>(graph.diagnostics());
-        for (CallSite site : contributed) {
-            String reason = !known.contains(site.caller())
-                    ? "caller is not a source method"
-                    : !known.contains(site.callee())
-                            ? "callee is not a source method"
-                            : !edges.add(Edge.of(site)) ? "call site already exists" : null;
-            if (reason == null) {
-                sites.add(site);
-            } else {
-                diagnostics.add(Diagnostic.info(
-                        DiagnosticKind.CONTRIBUTION_IGNORED,
-                        site.relativePath(),
-                        site.line(),
-                        "contributed call " + site.id() + " " + site.caller() + " -> " + site.callee()
-                                + " was ignored: " + reason));
-            }
-        }
-        sites.sort(CallSite.ORDER);
-        return new CallGraph(
-                List.copyOf(sites),
-                graph.unresolved(),
-                graph.syntheticMethods(),
-                graph.externalCallCount(),
-                List.copyOf(diagnostics));
     }
 }

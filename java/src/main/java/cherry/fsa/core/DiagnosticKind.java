@@ -26,8 +26,6 @@ public enum DiagnosticKind {
     CALL_UNRESOLVED,
     /** 定義の起点に当てはまるメソッドがない。 */
     ENTRYPOINT_NOT_FOUND,
-    /** 英語の文言がなく、日本語の文言を使った。 */
-    MESSAGE_FALLBACK,
     /** 呼び出し回数の重みの合計が 0 なので、均等に分けた。 */
     EQUAL_SPLIT_FALLBACK,
     /** 記号リンクを辿らなかった。 */
@@ -45,7 +43,5 @@ public enum DiagnosticKind {
     /** 依存 JAR のディレクトリに JAR がない。 */
     CLASSPATH_EMPTY_DIRECTORY,
     /** 依存 JAR か、その中のクラスを使わなかった。 */
-    CLASSPATH_ENTRY_SKIPPED,
-    /** 差し込み口が返した呼び出しを捨てた。 */
-    CONTRIBUTION_IGNORED
+    CLASSPATH_ENTRY_SKIPPED
 }
