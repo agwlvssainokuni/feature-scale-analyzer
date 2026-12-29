@@ -68,7 +68,11 @@ node dist/fsa.mjs analyze \
 
 終了コードは、0 が正常、1 が入力の誤り、2 が総量の不一致、3 が内部エラーです。
 
-実際のアプリの定義の例が [`samples/`](samples/) にあります。
+定義の例が [`samples/`](samples/) にあります。実際のアプリ 2 つと、このツール自身のものです。自分自身は次のように測れます。
+
+```sh
+node dist/fsa.mjs analyze --project-root . --entrypoints samples/self-analysis/entrypoints.yaml
+```
 
 ### ほかの場所で使う
 

@@ -1,0 +1,52 @@
+# このツール自身のエントリポイント定義。
+#
+# - 解析の対象ルート：typescript/（fsa analyze の --project-root）。
+# - コマンドは analyze の 1 つだけなので、処理の段階を 1 つずつ機能とする。起点は、src/analyze.ts が段階ごとに呼ぶ関数。
+# - 段階をつなぐ src/cli.ts と src/analyze.ts は、起点にしない（未到達に入る）。起点にすると、すべての段階に届いてしまう。
+# - getter を読むところは呼び出しとしてたどらないので、定義の読み取りの Entry.get:string などは未到達に入る。
+schemaVersion: "1.0"
+features:
+  - featureId: DEFINITION
+    description: 引数とエントリポイント定義を読む
+    entrypoints:
+      - unit: src/options.ts#parseOptions
+      - unit: src/definition/definition.ts#loadDefinition
+  - featureId: MEASURE
+    description: 対象のファイルを決め、行を分類して単位に帰属させる
+    entrypoints:
+      - unit: src/compiler/compiler.ts#Compiler.constructor
+      - unit: src/compiler/compiler.ts#Compiler.close
+      - unit: src/project/scan.ts#scanProject
+      - unit: src/source/codebase.ts#Codebase.constructor
+  - featureId: CALL_GRAPH
+    description: ルートの定義を読み、呼び出しのグラフを作る
+    entrypoints:
+      - unit: src/analysis/declared.ts#DeclaredCallees.constructor
+      - unit: src/analysis/routes.ts#readRoutes
+      - unit: src/analysis/callers.ts#Callers.constructor
+      - unit: src/analysis/callers.ts#Callers.get:names
+      - unit: src/analysis/callGraph.ts#buildCallGraph
+      - unit: src/analysis/declarationLines.ts#collectDeclarationLines
+  - featureId: REACH
+    description: 起点を決めて到達をたどり、ルートの割り当て漏れを確かめる
+    entrypoints:
+      - unit: src/reach/entrypoints.ts#rejectExcludedEntrypoints
+      - unit: src/reach/entrypoints.ts#resolveEntrypoints
+      - unit: src/reach/reach.ts#computeReach
+      - unit: src/reach/coverage.ts#checkCoverage
+  - featureId: ALLOCATION
+    description: 行を機能と枠に割り振り、総量の整合を確かめる
+    entrypoints:
+      - unit: src/allocation/allocate.ts#allocate
+      - unit: src/allocation/reconcile.ts#reconcile
+  - featureId: OUTPUT
+    description: 実行のディレクトリを作り、レポートと JSON を書く
+    entrypoints:
+      - unit: src/output/runDirectory.ts#createRunDirectory
+      - unit: src/output/runDirectory.ts#writeResult
+      - unit: src/output/report.ts#renderReport
+      - unit: src/output/json.ts#renderUnresolved
+      - unit: src/output/json.ts#renderReconciliation
+excludes:
+  - scripts/**
+  - test/**

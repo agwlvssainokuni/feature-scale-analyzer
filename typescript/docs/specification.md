@@ -450,6 +450,7 @@ code・comment・blank のそれぞれで、次の式が正確な分数で成り
 
 - **読めないルートの書き方**：`createRoutesFromElements`、`useRoutes`、ルートの `Component: Page`、`<Routes>` の外の `<Route>`、React Router 以外のルータ、実行のときに組み立てるルート。画面を `unit` で書けば計測できます。読めないルートは、割り当て漏れの警告にも出ません。
 - **HOC で包んだ関数**：`memo`・`forwardRef` 以外の関数で包んだものは単位にならず、中の呼び出しもたどれません。`lazy` の中で `default: withAuth(m.Page)` のように包んだものも同じです。
+- **getter と setter**：`order.total` のようにプロパティとして読み書きするところは、呼び出しとしてたどりません。getter・setter の行は、`unit` で起点にしなければ未到達に入ります。
 - **モジュールの直下の処理**：起動の処理（`createRoot(…).render(<App />)` など）はたどりません。アプリの枠を数えるには、`unit` で機能に割り当てます。
 - **文言の鍵**：`` t(`${prefix}.title`) `` のように先頭を外から受け取る鍵と、名前空間や `keyPrefix` で一部を省いた鍵は結び付けられず、単位なしに残ります。`{ ja: { translation: {…} } }` のように、辞書の外側に言語などの段があるオブジェクトも同じです。
 - **対象の言語**：`.ts` と `.tsx` だけです。JavaScript・CSS・JSON は数えません。
