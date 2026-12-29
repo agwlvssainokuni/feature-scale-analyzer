@@ -106,10 +106,9 @@ function blankOut(text: string, ranges: readonly Range[]): string {
   return out + text.slice(position);
 }
 
-/** 節の字句を、書いた順に訪ねる。コメントとして書いた型（JSDoc）の中は訪ねない。 */
+/** 節の字句を、書いた順に訪ねる。JSDoc はコメントなので、構文木に節があっても字句に数えない。 */
 export function forEachToken(node: ts.Node, sourceFile: ts.SourceFile, visit: (token: ts.Node) => void): void {
-  if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode) return;
-  const children = node.getChildren(sourceFile);
+  const children = node.getChildren(sourceFile).filter(({ kind }) => kind < ts.SyntaxKind.FirstJSDocNode || kind > ts.SyntaxKind.LastJSDocNode);
   if (children.length === 0) visit(node);
   else for (const child of children) forEachToken(child, sourceFile, visit);
 }
