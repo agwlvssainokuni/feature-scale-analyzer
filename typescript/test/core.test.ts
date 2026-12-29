@@ -28,12 +28,11 @@ describe("分数", () => {
     assert.throws(() => Fraction.of(1, 0), /分母が 0/);
   });
 
-  test("四則は正確な値になる", () => {
+  test("足し算・引き算・掛け算と比較は正確な値になる", () => {
     const third = Fraction.of(1, 3);
-    assert.ok(third.plus(third).plus(third).equals(Fraction.of(1)));
+    assert.equal(third.plus(third).plus(third).toString(), "1");
     assert.equal(third.minus(Fraction.of(1, 2)).toString(), "-1/6");
     assert.equal(third.times(Fraction.of(3, 4)).toString(), "1/4");
-    assert.equal(third.dividedBy(Fraction.of(2, 3)).toString(), "1/2");
     assert.ok(third.compareTo(Fraction.of(1, 2)) < 0);
   });
 

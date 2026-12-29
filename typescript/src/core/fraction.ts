@@ -52,16 +52,8 @@ export class Fraction {
     return Fraction.of(this.numerator * other.numerator, this.denominator * other.denominator);
   }
 
-  dividedBy(other: Fraction): Fraction {
-    return Fraction.of(this.numerator * other.denominator, this.denominator * other.numerator);
-  }
-
   isZero(): boolean {
     return this.numerator === 0n;
-  }
-
-  equals(other: Fraction): boolean {
-    return this.numerator === other.numerator && this.denominator === other.denominator;
   }
 
   /** 並べ替えに使う比較。小さければ負、大きければ正。 */
