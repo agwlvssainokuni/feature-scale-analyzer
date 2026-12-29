@@ -1,0 +1,23 @@
+{
+  "name": "feature-scale-analyzer-typescript",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeScript のソースコードを読み、機能ごとのコードの規模を計測するコマンドラインのツール（fsa）",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "fsa": "src/cli.ts"
+  },
+  "scripts": {
+    "fsa": "node src/cli.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "typescript": "7.1.2",
+    "yaml": "2.9.1"
+  }
+}
