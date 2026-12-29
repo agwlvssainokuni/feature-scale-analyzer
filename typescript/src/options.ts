@@ -13,14 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { ALLOCATION_MODES } from "./allocation/allocate.ts";
+import type { AllocationMode } from "./allocation/allocate.ts";
 import { InputError } from "./core/problems.ts";
 import type { Problem } from "./core/problems.ts";
 import { GLOB_FIX, Glob, globProblem } from "./project/glob.ts";
 
-export const USAGE = `使い方：fsa analyze --project-root <対象ルート> --entrypoints <エントリポイント定義> [--output-dir <出力先>] [--exclude <glob>]...
+export const USAGE = `使い方：fsa analyze --project-root <対象ルート> --entrypoints <エントリポイント定義> [--output-dir <出力先>] [--allocation <按分方式>] [--exclude <glob>]...
   --project-root  解析するプロジェクトのディレクトリ（直下に tsconfig.json があること）
   --entrypoints   エントリポイント定義（YAML か JSON）
   --output-dir    出力先（既定は ./fsa-out）
+  --allocation    複数の機能が使うコードの分け方。EQUAL_REACH（等分。既定）か CALL_COUNT（機能ごとの呼び出しの数の比）
   --exclude       計測から外すファイルの glob（何度でも書けます）。対象ルートからの相対パス（/ 区切り）の全体に当て、
                   大文字と小文字を区別します。**：0 個以上のディレクトリ、*：/ を含まない 0 文字以上、?：/ 以外の 1 文字
                   （例：--exclude 'e2e/**' --exclude 'src/**/testing/**' --exclude vite.config.ts）。
@@ -36,10 +39,11 @@ export interface Options {
   projectRoot: string;
   entrypoints: string;
   outputDir: string;
+  allocation: AllocationMode;
   excludes: Glob[];
 }
 
-const NAMES = ["--project-root", "--entrypoints", "--output-dir", "--exclude"] as const;
+const NAMES = ["--project-root", "--entrypoints", "--output-dir", "--allocation", "--exclude"] as const;
 type Name = (typeof NAMES)[number];
 
 /** コマンドラインの引数を読む。使い方を尋ねていれば "HELP"。 */
@@ -74,12 +78,20 @@ export function parseOptions(argv: readonly string[]): Options | "HELP" {
     projectRoot: required("--project-root"),
     entrypoints: required("--entrypoints"),
     outputDir: values.get("--output-dir")?.[0] ?? DEFAULT_OUTPUT,
+    allocation: readAllocation(values.get("--allocation")?.[0]),
     excludes: readGlobs(values.get("--exclude") ?? []),
   };
 }
 
 function isHelp(argument: string): boolean {
   return argument === "--help" || argument === "-h";
+}
+
+function readAllocation(text: string | undefined): AllocationMode {
+  if (text === undefined) return "EQUAL_REACH";
+  const mode = ALLOCATION_MODES.find((m) => m === text);
+  if (!mode) throw new InputError([{ reason: `知らない按分方式です：${text}`, item: "--allocation", fix: `${ALLOCATION_MODES.join(" か ")} を指定してください。` }]);
+  return mode;
 }
 
 function readGlobs(texts: readonly string[]): Glob[] {

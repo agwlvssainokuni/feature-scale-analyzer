@@ -41,14 +41,15 @@ function graphOf(...edges: (string | [string, ...Passing[]])[]): CallGraph {
 
 /** 機能ごとの到達した単位。 */
 function reached(graph: CallGraph, entries: Record<string, string[]>): Record<string, string> {
-  const { featuresByUnit, unitCounts } = computeReach(
+  const visits = visitsOf(graph, entries);
+  return Object.fromEntries(Object.keys(entries).map((id) => [id, visits.filter((v) => v.featureId === id).map((v) => v.signature).join(" ")]));
+}
+
+const visitsOf = (graph: CallGraph, entries: Record<string, string[]>) =>
+  computeReach(
     Object.entries(entries).map(([featureId, signatures]) => ({ featureId, signatures: new Set(signatures) })),
     graph,
   );
-  const result = Object.fromEntries(Object.keys(entries).map((id) => [id, [...featuresByUnit].filter(([, ids]) => ids.includes(id)).map(([unit]) => unit).sort()]));
-  for (const [id, units] of Object.entries(result)) assert.equal(unitCounts.get(id), units.length);
-  return Object.fromEntries(Object.entries(result).map(([id, units]) => [id, units.join(" ")]));
-}
 
 describe("到達", () => {
   test("起点から辺をたどる。輪があっても止まり、単位でない関数は通り道にするだけで数えない", () => {
@@ -57,8 +58,14 @@ describe("到達", () => {
   });
 
   test("機能は ID の順に並べる", () => {
-    const { featuresByUnit } = computeReach(["B", "a", "A"].map((featureId) => ({ featureId, signatures: new Set(["u"]) })), graphOf());
-    assert.deepEqual(featuresByUnit.get("u"), ["A", "B", "a"]);
+    assert.deepEqual(visitsOf(graphOf(), { B: ["u"], a: ["u"], A: ["u"] }).map((v) => v.featureId), ["A", "B", "a"]);
+  });
+
+  test("その機能がたどる呼び出しだけを、呼び出し先ごとに数える", () => {
+    const graph = graphOf("a>u", "a>u", "a>(関数)", "(関数)>u", "b>u", "u>a", ["u>save", { by: "a", to: "u" }], ["u>save", { by: "b", to: "u" }]);
+    const counts = visitsOf(graph, { F: ["a"], G: ["b"] }).map((v) => `${v.featureId} ${v.signature}${v.isEntrypoint ? "!" : ""} ${v.callCount}`);
+    // G は u から a へも届くので、a からの呼び出しと、a が渡した save も数える。
+    assert.deepEqual(counts, ["F a! 1", "F save 1", "F u 3", "G a 1", "G b! 0", "G save 2", "G u 4"]);
   });
 
   test("流れてきた関数への辺は、渡した側に到達した機能だけがたどる", () => {

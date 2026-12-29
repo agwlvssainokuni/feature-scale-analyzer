@@ -42,9 +42,10 @@ export function addShares(target: LineShares, shares: LineShares): void {
   for (const kind of LINE_KINDS) target[kind] = target[kind].plus(shares[kind]);
 }
 
-/** 行の数を divisor で等分した 1 つ分。 */
-export function shareOf(lines: LineCounts, divisor = 1): LineShares {
-  return { code: Fraction.of(lines.code, divisor), comment: Fraction.of(lines.comment, divisor), blank: Fraction.of(lines.blank, divisor) };
+/** 行の数のうち、portion の割合の分。 */
+export function shareOf(lines: LineCounts, portion: Fraction = Fraction.ONE): LineShares {
+  const of = (count: number) => Fraction.of(count).times(portion);
+  return { code: of(lines.code), comment: of(lines.comment), blank: of(lines.blank) };
 }
 
 export function isNothing(shares: LineShares): boolean {

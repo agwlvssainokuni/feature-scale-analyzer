@@ -78,7 +78,7 @@ export function analyze(options: Options, env: Environment, onCreate: (directory
 
   const signatures = new Set(files.flatMap((f) => f.units).map((u) => u.signature));
   const { entries, warnings: entryWarnings } = resolveEntrypoints(definition.features, routes, signatures);
-  const reach = computeReach(entries, graph);
+  const visits = computeReach(entries, graph);
   const coverage = checkCoverage(definition, routes);
   const directory = createRunDirectory(path.resolve(env.cwd, options.outputDir), options.outputDir, startedAt, env.randomBytes);
   onCreate(directory);
@@ -86,7 +86,7 @@ export function analyze(options: Options, env: Environment, onCreate: (directory
   warnAboutRoutes(coverage, env);
   env.stdout(`到達解析が終わりました（機能 ${definition.features.length} 件、呼び出し箇所 ${graph.edges.length} 件）\n`);
 
-  const allocation = env.allocate({ featureIds: definition.features.map((f) => f.featureId), files, declarations, reach });
+  const allocation = env.allocate({ mode: options.allocation, featureIds: definition.features.map((f) => f.featureId), files, declarations, visits });
   const reconciliation = reconcile(allocation);
   const { runId } = directory;
   writeResult(directory, "report.md", renderReport({ runId, startedAt, definition, scan, files, graph, entryWarnings, coverage, allocation, reconciliation }));

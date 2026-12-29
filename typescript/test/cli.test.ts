@@ -131,6 +131,17 @@ describe("付属のアプリの計測", () => {
     assert.match(section(report, "5. 算出方法"), /除外のパターン（定義の excludes と --exclude）：なし/);
   });
 
+  test("按分方式を変えると、複数の機能が使う単位の分け方だけが変わる", () => {
+    const { code, results: counted } = run(shop("--allocation", "CALL_COUNT"));
+    assert.equal(code, EXIT_OK);
+    const report = counted!["report.md"]!;
+    assert.match(report, /^- 按分方式：CALL_COUNT$/m);
+    assert.match(section(report, "5. 算出方法"), /按分の方式：CALL_COUNT。単位の行は、機能ごとの呼び出しの数/);
+    const totals = (r: Record<string, string>) => (JSON.parse(r["result/reconciliation.json"]!) as { sumOfTargets: any[] }).sumOfTargets.map((t) => [t.featureId ?? t.bucket, t.code]);
+    assert.notEqual(JSON.stringify(totals(counted!)), JSON.stringify(totals(results!)));
+    assert.deepEqual(totals(counted!).slice(2), totals(results!).slice(2));
+  });
+
   test("同じ入力なら、実行 ID と時刻を除いて同じ結果になる", () => {
     const again = run(shop(), { now: () => new Date("2027-01-01T00:00:00Z"), randomBytes: () => new Uint8Array(4) });
     const stable = (r: Record<string, string>) => Object.values(r).map((text) => text.replaceAll(/\d{8}T\d{6}Z-[0-9a-f]{8}|\d{4}-\d\d-\d\dT[\d:]+Z/g, "?"));
@@ -242,6 +253,7 @@ describe("終了コード", () => {
       [["analyze", ...required, "--output-dir="], /引数に値がありません：--output-dir/],
       [["analyze", ...required, "--project-root=x"], /同じ引数がくり返されています：--project-root/],
       [["analyze", ...required, "--exclude=", "--exclude=/a", "--exclude", "[a]"], /除外のパターンが空です[^]*で始まっています[^]*使えない文字/],
+      [["analyze", ...required, "--allocation=equal"], /知らない按分方式です：equal[^]*EQUAL_REACH か CALL_COUNT/],
       [["analyze", ...required], /エントリポイント定義を読めません（ENOENT）/],
       [["analyze", "--project-root=none", "--entrypoints", path.join(SHOP, "entrypoints.yaml")], /対象ルートがないか、ディレクトリではありません/],
     ];

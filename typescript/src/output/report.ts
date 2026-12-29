@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { ALLOCATION_MODE, BUCKETS } from "../allocation/allocate.ts";
-import type { Allocation, Bucket } from "../allocation/allocate.ts";
+import { BUCKETS } from "../allocation/allocate.ts";
+import type { Allocation, AllocationMode, Bucket } from "../allocation/allocate.ts";
 import type { Reconciliation } from "../allocation/reconcile.ts";
 import type { CallGraph, UnresolvedCall } from "../analysis/callGraph.ts";
 import { CALLEE_LIMIT, UNRESOLVED_REASONS } from "../analysis/callees.ts";
@@ -64,6 +64,14 @@ const BUCKET_NAMES: Readonly<Record<Bucket, string>> = {
   UNPARSED: "解析不可",
 };
 
+/** 機能に入った行の由来（表の列の並び）。 */
+const KINDS = ["DIRECT", "ALLOCATED", "IMPLICIT"] as const;
+
+const MODE_NOTES: Readonly<Record<AllocationMode, string>> = {
+  EQUAL_REACH: "単位の行は到達した機能の数で等分し",
+  CALL_COUNT: "単位の行は、機能ごとの呼び出しの数（その機能がたどる呼び出しのうち、その単位を呼ぶもの。起点には 1 を足す）の比で分け",
+};
+
 const FLOW_LIMITS = `経由 ${PASSING_LIMIT} 段・戻り値 ${RETURN_LIMIT} 段・候補 ${CALLEE_LIMIT} 件`;
 
 /** 理由の名前だけでは結果への影響が分からないものの説明。 */
@@ -86,7 +94,7 @@ export function renderReport(result: RunResult): string {
     `実行 ID：${result.runId}`,
     `ツールの版：${TOOL_VERSION}`,
     `開始時刻（UTC）：${formatTime(result.startedAt)}`,
-    `按分方式：${ALLOCATION_MODE}`,
+    `按分方式：${result.allocation.mode}`,
     `診断：未解決の呼び出し ${result.graph.unresolved.length} 件、解析不可のファイル ${result.files.filter((f) => f.failure !== undefined).length} 件`,
   ]);
   writeReconciliation(out, result);
@@ -129,17 +137,17 @@ function writeFeatures(out: MarkdownWriter, { definition, allocation: { features
   const descriptions = new Map(definition.features.map((f) => [f.featureId, f.description ?? ""]));
   out.heading(2, "2. 機能別の規模");
   out.paragraph(
-    "機能ごとの規模と内訳です。直接到達は、その機能だけが到達した単位の行です。按分で受け取った分は、複数の機能が到達した単位の行の等分と、単位の外の行を比率で分けた分です。暗黙の紐づけは、単位のないファイル（型・定数・文言など）の行のうち、その機能が使う宣言や文言の分です（呼び出しで到達したものではないので、分けて示します）。表の値は小数第 2 位で四捨五入しています。",
+    "機能ごとの規模と内訳です。直接到達は、その機能だけが到達した単位の行です。按分で受け取った分は、複数の機能が到達した単位の行を分けた分と、単位の外の行を比率で分けた分です。暗黙の紐づけは、単位のないファイル（型・定数・文言など）の行のうち、その機能が使う宣言や文言の分です（呼び出しで到達したものではないので、分けて示します）。表の値は小数第 2 位で四捨五入しています。",
   );
   out.table(
     [text("機能"), text("説明"), ...LINE_KINDS.map(number), number("直接到達（code）"), number("按分で受け取った分（code）"), number("暗黙の紐づけ（code）"), number("到達した単位")],
-    features.map((f) => [f.featureId, descriptions.get(f.featureId) ?? "", ...shown(f.total), ...[f.direct, f.shared, f.implicit].map(({ code }) => code.toDisplay()), f.reachedUnits]),
+    features.map((f) => [f.featureId, descriptions.get(f.featureId) ?? "", ...shown(f.total), ...KINDS.map((kind) => f.byKind[kind].code.toDisplay()), f.reachedUnits]),
   );
   out.heading(3, "内訳（正確な値）");
   out.paragraph("各行で「直接到達 ＋ 按分で受け取った分 ＋ 暗黙の紐づけ ＝ 規模」が成り立ちます。");
   out.table(
     [text("機能"), text("行の種類"), number("規模"), number("直接到達"), number("按分で受け取った分"), number("暗黙の紐づけ")],
-    features.flatMap((f) => LINE_KINDS.map((kind) => [f.featureId, kind, ...[f.total, f.direct, f.shared, f.implicit].map((shares) => shares[kind].toString())])),
+    features.flatMap((f) => LINE_KINDS.map((kind) => [f.featureId, kind, ...[f.total, ...KINDS.map((k) => f.byKind[k])].map((shares) => shares[kind].toString())])),
   );
 }
 
@@ -237,7 +245,7 @@ function writeUnresolved(out: MarkdownWriter, unresolved: readonly UnresolvedCal
   }
 }
 
-function writeMethod(out: MarkdownWriter, { graph, scan: { globUses, followedConfigs, warnings } }: RunResult): void {
+function writeMethod(out: MarkdownWriter, { allocation: { mode }, graph, scan: { globUses, followedConfigs, warnings } }: RunResult): void {
   out.heading(2, "5. 算出方法");
   const items: (string | string[])[] = [
     "行の分類：物理行（LF・CRLF・CR で区切る）を、コメントの外に空白でない文字があれば code、コメントの中にだけあれば comment、どちらもなければ blank とします。文字列・テンプレートリテラル・正規表現・JSX のテキストの中の `//` はコメントとみなしません。",
@@ -247,7 +255,7 @@ function writeMethod(out: MarkdownWriter, { graph, scan: { globUses, followedCon
     "流れてきた関数の到達：共通の部品が渡された関数を呼ぶ辺は、その関数を渡した単位にも到達した機能だけがたどります（部品を使うほかの画面へは広がりません）。アプリの枠がコンテキストで配る関数のように、どの機能も到達しないところで渡された関数は、条件なしでたどります。",
     "単位でない関数：モジュールの直下のオブジェクトに書いた関数の行は単位の外に数えますが、呼ばれるものは中の呼び出しもたどります。どの機能のものかは、そのオブジェクトを使う単位への到達で決めます。要確認の呼び出し元では「(単位でない関数 行:列)」と表します。",
     "単位のないファイルの行：型・定数などの宣言は、その名前を書いた単位に到達した機能で等分します（別の宣言を通した使い方もたどります）。文言の辞書は 1 件ごとに、その鍵の文字列（`orders.title` など）を書いた単位に到達した機能で等分します。取り込みなどの残りの行は、ファイルの中の比率で分けます。起動の処理のように、機能の決まらないところも使う宣言は割り振りません。",
-    `按分の方式：${ALLOCATION_MODE}。単位の行は到達した機能の数で等分し、単位の外の行は、そのファイルの単位の行が各行き先に入った比率で、行の種類ごとに分けます。値は正確な分数で計算し、表示のときだけ小数第 2 位で四捨五入します。`,
+    `按分の方式：${mode}。${MODE_NOTES[mode]}、単位の外の行は、そのファイルの単位の行が各行き先に入った比率で、行の種類ごとに分けます。値は正確な分数で計算し、表示のときだけ小数第 2 位で四捨五入します。`,
     `外部の呼び出し（対象のファイルの外の宣言か、単位でないものの呼び出し）：${graph.externalCalls} 件（到達にも未解決にも使いません）`,
   ];
 

@@ -19,11 +19,12 @@ import type { LineCounts, LineKind, LineShares } from "../core/amounts.ts";
 import { Fraction } from "../core/fraction.ts";
 import { InternalError } from "../core/problems.ts";
 import { compareText, groupBy } from "../core/text.ts";
-import type { Reach } from "../reach/reach.ts";
+import type { Visit } from "../reach/reach.ts";
 import type { MeasuredFile } from "../source/codebase.ts";
 
-/** 按分の方式の名前。到達した機能の数で等しく分ける。 */
-export const ALLOCATION_MODE = "EQUAL_REACH";
+/** 複数の機能が到達した単位の行の分け方。EQUAL_REACH は等分、CALL_COUNT は機能ごとの呼び出しの数の比。 */
+export const ALLOCATION_MODES = ["EQUAL_REACH", "CALL_COUNT"] as const;
+export type AllocationMode = (typeof ALLOCATION_MODES)[number];
 
 /**
  * 機能に入らない行の行き先（出力の並び）。
@@ -32,19 +33,40 @@ export const ALLOCATION_MODE = "EQUAL_REACH";
 export const BUCKETS = ["UNREACHED", "NO_UNIT", "UNATTRIBUTED", "UNPARSED"] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
-/** 機能に入った行の由来。 */
-const SOURCES = ["direct", "shared", "implicit"] as const;
-type Source = (typeof SOURCES)[number];
+/**
+ * 機能に入った行の由来。
+ * - DIRECT：その機能だけが到達した単位の行。
+ * - ALLOCATED：複数の機能が到達した単位の行を分けた分と、単位の外の行を比率で分けた分。
+ * - IMPLICIT：単位のないファイルの行のうち、使う単位から機能を決めた分。
+ */
+export type ShareKind = "DIRECT" | "ALLOCATED" | "IMPLICIT";
+
+/** 行の書いてあるところ。IN_DECLARATION は、単位のないファイルの宣言か文言。 */
+export const LINE_SCOPES = ["IN_UNIT", "IN_DECLARATION", "OUTSIDE_UNIT", "UNATTRIBUTED", "WHOLE_FILE"] as const;
+export type LineScope = (typeof LINE_SCOPES)[number];
+
+/** 行の行き先。機能か枠のどちらか 1 つだけを持つ。 */
+interface Target {
+  featureId: string | null;
+  bucket: Bucket | null;
+}
+
+/** 按分の明細。どの行が、どこへ、どれだけ入ったか。 */
+export interface Share extends Target {
+  relativePath: string;
+  /** 行の持ち主の単位か宣言。どちらでもない行なら null。 */
+  signature: string | null;
+  /** 枠へ入ったなら null。 */
+  kind: ShareKind | null;
+  scope: LineScope;
+  lines: LineShares;
+}
 
 export interface FeatureScale {
   featureId: string;
-  /** その機能だけが到達した単位の行。 */
-  direct: LineShares;
-  /** 複数の機能が到達した単位の行の等分と、単位の外の行を比率で分けた分。 */
-  shared: LineShares;
-  /** 単位のないファイルの行のうち、使う単位から機能を決めた分。 */
-  implicit: LineShares;
-  /** 上の 3 つの和。 */
+  /** 由来ごとの行。 */
+  byKind: Record<ShareKind, LineShares>;
+  /** 由来ごとの行の和。 */
   total: LineShares;
   reachedUnits: number;
 }
@@ -61,6 +83,9 @@ export interface UnreachedFile {
 }
 
 export interface Allocation {
+  mode: AllocationMode;
+  /** 機能（ID の順）、枠の順。同じ行き先の中は、相対パス・シグネチャ・行のあるところの順。 */
+  shares: Share[];
   /** ID の順。 */
   features: FeatureScale[];
   buckets: Record<Bucket, LineShares>;
@@ -71,84 +96,170 @@ export interface Allocation {
 }
 
 export interface AllocationInput {
+  mode: AllocationMode;
   featureIds: readonly string[];
   files: readonly MeasuredFile[];
   declarations: readonly DeclarationLines[];
-  reach: Reach;
+  visits: readonly Visit[];
+}
+
+/** すべての行を、機能と枠に割り振る。 */
+export function allocate(input: AllocationInput): Allocation {
+  return new Allocator(input).run();
 }
 
 /** 行の持ち主。単位か、単位のないファイルの宣言・文言。 */
 interface Part {
-  name: string;
+  signature: string;
   lines: LineCounts;
-  /** 等分する機能。空なら、どの機能のものでもない。 */
-  features: readonly string[];
+  /** 行き先と重み。1 つ以上ある。 */
+  targets: readonly { target: Target; weight: number }[];
 }
 
-/** すべての行を、機能と枠に割り振る。 */
-export function allocate({ featureIds, files, declarations, reach }: AllocationInput): Allocation {
-  const features = new Map(
-    [...featureIds].sort(compareText).map((id) => [id, { direct: noShares(), shared: noShares(), implicit: noShares() } satisfies Record<Source, LineShares>]),
-  );
-  const buckets: Record<Bucket, LineShares> = { UNREACHED: noShares(), NO_UNIT: noShares(), UNATTRIBUTED: noShares(), UNPARSED: noShares() };
-  const totals = noLines();
-  const unreachedFiles: UnreachedFile[] = [];
-  const declarationsByFile = groupBy(declarations, (d) => d.relativePath);
+class Allocator {
+  private readonly input: AllocationInput;
+  private readonly visitsByUnit: ReadonlyMap<string, readonly Visit[]>;
+  private readonly declarationsByFile: ReadonlyMap<string, readonly DeclarationLines[]>;
+  private readonly featureTargets: ReadonlyMap<string, Target>;
+  private readonly bucketTargets = Object.fromEntries(BUCKETS.map((bucket) => [bucket, { featureId: null, bucket }])) as Record<Bucket, Target>;
+  private readonly shares: Share[] = [];
+  private readonly unreachedFiles: UnreachedFile[] = [];
 
-  const give = (featureId: string, source: Source, shares: LineShares): void => {
-    const feature = features.get(featureId);
-    if (!feature) throw new InternalError(`定義にない機能に到達しています：${featureId}`);
-    addShares(feature[source], shares);
-  };
-
-  for (const file of files) {
-    const { relativePath, units } = file;
-    addLines(totals, file.totals);
-    if (file.failure !== undefined) {
-      addShares(buckets.UNPARSED, shareOf(file.totals));
-      continue;
-    }
-    addShares(buckets.UNATTRIBUTED, shareOf(file.unattributed));
-
-    if (units.length === 0) {
-      // 宣言と文言を、単位の代わりに使う。
-      const parts = (declarationsByFile.get(relativePath) ?? []).map(({ name, lines, usedBy }): Part => ({ name, lines, features: featuresUsing(usedBy, reach) }));
-      const { given, rest } = distribute(parts, withoutParts(file, parts));
-      for (const { featureId, shares } of given) give(featureId, "implicit", shares);
-      addShares(buckets.NO_UNIT, rest);
-      continue;
-    }
-
-    const parts = units.map(({ name, lines, signature }): Part => ({ name, lines, features: reach.featuresByUnit.get(signature) ?? [] }));
-    const { given, rest } = distribute(parts, file.outside);
-    for (const { featureId, isWhole, shares } of given) give(featureId, isWhole ? "direct" : "shared", shares);
-    addShares(buckets.UNREACHED, rest);
-    if (!isNothing(rest)) {
-      unreachedFiles.push({
-        relativePath,
-        unreached: rest,
-        code: file.totals.code,
-        unitCount: units.length,
-        unreachedUnits: parts.filter((p) => p.features.length === 0).map((p) => p.name),
-      });
-    }
+  constructor(input: AllocationInput) {
+    this.input = input;
+    this.visitsByUnit = groupBy(input.visits, (v) => v.signature);
+    this.declarationsByFile = groupBy(input.declarations, (d) => d.relativePath);
+    this.featureTargets = new Map(input.featureIds.map((featureId) => [featureId, { featureId, bucket: null }]));
   }
 
-  return {
-    features: [...features].map(([featureId, sources]) => {
-      const total = noShares();
-      for (const source of SOURCES) addShares(total, sources[source]);
-      return { featureId, ...sources, total, reachedUnits: reach.unitCounts.get(featureId) ?? 0 };
-    }),
-    buckets,
-    unreachedFiles: unreachedFiles.sort((a, b) => compareAmounts(b.unreached, a.unreached) || compareText(a.relativePath, b.relativePath)),
-    totals,
-  };
-}
+  run(): Allocation {
+    const { mode, files } = this.input;
+    const totals = noLines();
+    for (const file of files) {
+      addLines(totals, file.totals);
+      this.allocateFile(file);
+    }
+    return {
+      mode,
+      shares: this.shares.sort(compareShares),
+      features: this.featureScales(),
+      buckets: this.bucketTotals(),
+      unreachedFiles: this.unreachedFiles.sort((a, b) => compareAmounts(b.unreached, a.unreached) || compareText(a.relativePath, b.relativePath)),
+      totals,
+    };
+  }
 
-/** 単位のどれかに到達した機能。 */
-function featuresUsing(signatures: Iterable<string>, reach: Reach): string[] {
-  return [...new Set([...signatures].flatMap((signature) => reach.featuresByUnit.get(signature) ?? []))];
+  private allocateFile(file: MeasuredFile): void {
+    const { relativePath, units } = file;
+    if (file.failure !== undefined) {
+      this.give(this.bucketTargets.UNPARSED, { relativePath, signature: null, kind: null, scope: "WHOLE_FILE", lines: shareOf(file.totals) });
+      return;
+    }
+    this.give(this.bucketTargets.UNATTRIBUTED, { relativePath, signature: null, kind: null, scope: "UNATTRIBUTED", lines: shareOf(file.unattributed) });
+    if (units.length === 0) this.allocateDeclarations(file);
+    else this.allocateUnits(file);
+  }
+
+  private allocateUnits(file: MeasuredFile): void {
+    const { relativePath, units } = file;
+    const { UNREACHED } = this.bucketTargets;
+    const unreachedUnits: string[] = [];
+    const parts = units.map(({ name, lines, signature }): Part => {
+      const visits = this.visitsByUnit.get(signature) ?? [];
+      if (visits.length === 0) unreachedUnits.push(name);
+      const targets = visits.map((visit) => ({ target: this.featureTarget(visit.featureId), weight: this.weightOf(visit) }));
+      return { signature, lines, targets: targets.length > 0 ? targets : [{ target: UNREACHED, weight: 1 }] };
+    });
+    const kindOf = (part?: Part): ShareKind => (part?.targets.length === 1 ? "DIRECT" : "ALLOCATED");
+    const unreached = this.distribute(relativePath, parts, file.outside, { rest: UNREACHED, scope: "IN_UNIT", kindOf }).get(UNREACHED);
+    if (unreached && !isNothing(unreached)) this.unreachedFiles.push({ relativePath, unreached, code: file.totals.code, unitCount: units.length, unreachedUnits });
+  }
+
+  /** 単位のないファイルでは、宣言と文言を単位の代わりに使う。呼び出しではないので、按分の方式によらず等分する。 */
+  private allocateDeclarations(file: MeasuredFile): void {
+    const { relativePath } = file;
+    const { NO_UNIT } = this.bucketTargets;
+    const parts = (this.declarationsByFile.get(relativePath) ?? []).map(({ name, lines, usedBy }): Part => {
+      const users = new Set([...usedBy].flatMap((signature) => this.visitsByUnit.get(signature) ?? []).map((visit) => visit.featureId));
+      const targets = [...users].map((featureId) => ({ target: this.featureTarget(featureId), weight: 1 }));
+      return { signature: `${relativePath}#${name}`, lines, targets: targets.length > 0 ? targets : [{ target: NO_UNIT, weight: 1 }] };
+    });
+    this.distribute(relativePath, parts, withoutParts(file, parts), { rest: NO_UNIT, scope: "IN_DECLARATION", kindOf: () => "IMPLICIT" });
+  }
+
+  /**
+   * 1 つのファイルの行を分ける。parts の行はその行き先に重みの比で分け、outside の行は、parts の行が各行き先に入った
+   * 比率で、行の種類ごとに分ける。比率の元がない行は、どの機能のものとも決められないので rest に入れる。
+   * 行き先ごとの、入れた行の合計を返す。
+   */
+  private distribute(
+    relativePath: string,
+    parts: readonly Part[],
+    outside: LineCounts,
+    { rest, scope, kindOf }: { rest: Target; scope: LineScope; kindOf: (part?: Part) => ShareKind },
+  ): ReadonlyMap<Target, LineShares> {
+    const all = noLines();
+    const received = new Map<Target, LineShares>([[rest, noShares()]]);
+    for (const part of parts) {
+      addLines(all, part.lines);
+      const sum = part.targets.reduce((n, { weight }) => n + weight, 0);
+      for (const { target, weight } of part.targets) {
+        const lines = shareOf(part.lines, Fraction.of(weight, sum));
+        this.give(target, { relativePath, signature: part.signature, kind: kindOf(part), scope, lines });
+        if (!received.has(target)) received.set(target, noShares());
+        addShares(received.get(target)!, lines);
+      }
+    }
+
+    /** 比率の元にする行の種類。同じ種類の行が parts になければ、code で代える。 */
+    const baseOf = (kind: LineKind) => [kind, "code" as const].find((base) => all[base] > 0);
+    for (const [target, inParts] of received) {
+      const lines = noShares();
+      for (const kind of LINE_KINDS) {
+        const base = baseOf(kind);
+        if (base) lines[kind] = inParts[base].times(Fraction.of(outside[kind], all[base]));
+        else if (target === rest) lines[kind] = Fraction.of(outside[kind]);
+      }
+      this.give(target, { relativePath, signature: null, kind: kindOf(), scope: "OUTSIDE_UNIT", lines });
+      addShares(inParts, lines);
+    }
+    return received;
+  }
+
+  private give(target: Target, share: Omit<Share, keyof Target>): void {
+    if (!isNothing(share.lines)) this.shares.push({ ...target, ...share, kind: target.featureId === null ? null : share.kind });
+  }
+
+  private featureTarget(featureId: string): Target {
+    const target = this.featureTargets.get(featureId);
+    if (!target) throw new InternalError(`定義にない機能に到達しています：${featureId}`);
+    return target;
+  }
+
+  /** 起点は、機能の中から呼ばれていなくても画面を開けば動くので、呼び出し 1 つ分を足す。 */
+  private weightOf({ callCount, isEntrypoint }: Visit): number {
+    return this.input.mode === "EQUAL_REACH" ? 1 : callCount + (isEntrypoint ? 1 : 0);
+  }
+
+  private featureScales(): FeatureScale[] {
+    const sharesByFeature = groupBy(this.shares, (s) => s.featureId);
+    const visitsByFeature = groupBy(this.input.visits, (v) => v.featureId);
+    return [...this.input.featureIds].sort(compareText).map((featureId) => {
+      const byKind: Record<ShareKind, LineShares> = { DIRECT: noShares(), ALLOCATED: noShares(), IMPLICIT: noShares() };
+      const total = noShares();
+      for (const { kind, lines } of sharesByFeature.get(featureId) ?? []) {
+        addShares(byKind[kind!], lines);
+        addShares(total, lines);
+      }
+      return { featureId, byKind, total, reachedUnits: visitsByFeature.get(featureId)?.length ?? 0 };
+    });
+  }
+
+  private bucketTotals(): Record<Bucket, LineShares> {
+    const totals = Object.fromEntries(BUCKETS.map((bucket) => [bucket, noShares()])) as Record<Bucket, LineShares>;
+    for (const { bucket, lines } of this.shares) if (bucket !== null) addShares(totals[bucket], lines);
+    return totals;
+  }
 }
 
 /** 単位のないファイルの、どの宣言にも入らない行（取り込みの文など）。 */
@@ -159,47 +270,15 @@ function withoutParts({ relativePath, outside }: MeasuredFile, parts: readonly P
   return rest;
 }
 
-/** 機能に渡す分。isWhole は、1 つの機能だけのものとして単位の行を丸ごと渡したか。 */
-interface Given {
-  featureId: string;
-  isWhole: boolean;
-  shares: LineShares;
-}
-
-/**
- * 1 つのファイルの行を分ける。parts の行はその機能で等分し、outside の行は、parts の行が各行き先に入った比率で、
- * 行の種類ごとに分ける。rest は、どの機能のものでもない分。
- */
-function distribute(parts: readonly Part[], outside: LineCounts): { given: Given[]; rest: LineShares } {
-  const given: Given[] = [];
-  const rest = noShares();
-  const all = noLines();
-  const owned = new Map<string, LineShares>();
-  for (const { lines, features } of parts) {
-    addLines(all, lines);
-    if (features.length === 0) addShares(rest, shareOf(lines));
-    for (const featureId of features) {
-      const shares = shareOf(lines, features.length);
-      given.push({ featureId, isWhole: features.length === 1, shares });
-      if (!owned.has(featureId)) owned.set(featureId, noShares());
-      addShares(owned.get(featureId)!, shares);
-    }
-  }
-
-  /** 比率の元にする行の種類。同じ種類の行が parts になければ、code で代える。 */
-  const baseOf = (kind: LineKind) => [kind, "code" as const].find((base) => all[base] > 0);
-  const portionOf = (part: LineShares, withoutBase: LineCounts): LineShares => {
-    const portion = shareOf(withoutBase);
-    for (const kind of LINE_KINDS) {
-      const base = baseOf(kind);
-      if (base) portion[kind] = part[base].times(Fraction.of(outside[kind], all[base]));
-    }
-    return portion;
-  };
-  for (const [featureId, shares] of owned) given.push({ featureId, isWhole: false, shares: portionOf(shares, noLines()) });
-  // 比率の元がない行は、どの機能のものとも決められない。
-  addShares(rest, portionOf(rest, outside));
-  return { given, rest };
+function compareShares(a: Share, b: Share): number {
+  const placeOf = ({ bucket }: Share) => (bucket === null ? -1 : BUCKETS.indexOf(bucket));
+  return (
+    placeOf(a) - placeOf(b) ||
+    compareText(a.featureId ?? "", b.featureId ?? "") ||
+    compareText(a.relativePath, b.relativePath) ||
+    compareText(a.signature ?? "", b.signature ?? "") ||
+    LINE_SCOPES.indexOf(a.scope) - LINE_SCOPES.indexOf(b.scope)
+  );
 }
 
 function compareAmounts(a: LineShares, b: LineShares): number {

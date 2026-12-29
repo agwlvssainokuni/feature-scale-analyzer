@@ -23,6 +23,7 @@ function greatestCommonDivisor(a: bigint, b: bigint): bigint {
 /** 正確な分数。いつも既約で、分母は正。按分で端数を落とさないために使う。 */
 export class Fraction {
   static readonly ZERO = new Fraction(0n, 1n);
+  static readonly ONE = new Fraction(1n, 1n);
 
   readonly numerator: bigint;
   readonly denominator: bigint;
