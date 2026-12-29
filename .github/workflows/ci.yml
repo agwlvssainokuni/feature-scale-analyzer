@@ -1,0 +1,115 @@
+# Copyright 2026 agwlvssainokuni
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# 手元と同じ検査を、3 つの OS で流す。使う Actions はコミットのハッシュで固定する（コメントは版の名前）。秘密情報は使わない。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # リリース（release.yml）の前にも、同じ検査を流す
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java:
+    name: Java (${{ matrix.os }})
+    strategy:
+      # 1 つの OS で失敗しても、ほかの OS は最後まで動かす
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: java
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - run: ./gradlew test bootJar
+
+      - name: 実行可能 JAR で見本を計測する
+        run: |
+          java -jar build/libs/fsa.jar --version
+          java -jar build/libs/fsa.jar analyze \
+            --project-root samples/shop \
+            --entrypoints samples/shop/entrypoints.yaml \
+            --platform samples/shop/platform.yaml
+
+      - name: 失敗したときの記録を残す
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java-reports-${{ matrix.os }}
+          path: java/build/reports/tests/
+          retention-days: 7
+
+  typescript:
+    name: TypeScript (${{ matrix.os }}, Node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+        node: ["26"]
+        include:
+          # package.json の engines の下限
+          - os: ubuntu-24.04
+            node: "24"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: typescript
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: typescript/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      # 配るのと同じ形にして入れ、fsa コマンドとして動くことを確かめる
+      - name: パッケージを入れて見本を計測する
+        run: |
+          npm pack
+          npm install --global ./feature-scale-analyzer-typescript-*.tgz
+          fsa --version
+          fsa analyze \
+            --project-root samples/shop \
+            --entrypoints samples/shop/entrypoints.yaml \
+            --platform samples/shop/platform.yaml

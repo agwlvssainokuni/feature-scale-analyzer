@@ -111,7 +111,7 @@ describe("中間データの確かめ", () => {
       [files, '"code":', '"code":1', /行の数の合計が、ファイルの行の数と合いません[^]*行：1\n/],
       [files, '"code":', '"code":-', /以下の整数ではありません[^]*項目：totals\.code/],
       [files, firstLine, repeated, /ファイルが重なっています/],
-      [files, firstLine, "", /files\.jsonl にありません[^]*saved\/intermediate\/units\.jsonl\n {2}行：1\n/],
+      [files, firstLine, "", /files\.jsonl にありません[^]*saved[/\\]intermediate[/\\]units\.jsonl\n {2}行：1\n/],
       [files, /"runId":"[^"]*"/, '"runId":"other"', /実行 ID が intermediate\/run\.json と違います/],
       [units, firstLine, repeated, /単位が重なっています/],
       [units, /"signature":"[^#]*#/, '"signature":"other.ts#', /<相対パス>#<名前> の形ではありません/],
@@ -126,13 +126,13 @@ describe("中間データの確かめ", () => {
       const { code, stdout, stderr, results } = report(broken(name, from, to));
       assert.deepEqual([code, stdout, results], [EXIT_INPUT_ERROR, "", undefined], `${name} ${to}`);
       assert.match(stderr, expected);
-      assert.match(stderr, /ファイル：.*saved\/intermediate\//);
+      assert.match(stderr, /ファイル：.*saved[/\\]intermediate[/\\]/);
     }
   });
 
   test("実行のディレクトリでなければ、基盤の定義の誤りと合わせて示す", () => {
     const { code, stderr, results } = report("none", "--platform=none.yaml");
     assert.deepEqual([code, results], [EXIT_INPUT_ERROR, undefined]);
-    assert.match(stderr, /実行の中間データを読めません（ENOENT）[^]*none\/intermediate\/run\.json[^]*基盤コード定義を読めません（ENOENT）/);
+    assert.match(stderr, /実行の中間データを読めません（ENOENT）[^]*none[/\\]intermediate[/\\]run\.json[^]*基盤コード定義を読めません（ENOENT）/);
   });
 });

@@ -1,0 +1,92 @@
+# Copyright 2026 agwlvssainokuni
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# v<版> のタグを付けると、検査を流してから、Java 版の fsa.jar と TypeScript 版の fsa.tgz を GitHub Releases に出す。
+name: リリース
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: タグと、両方のツールの版が同じかを確かめる
+        run: |
+          java="$(sed -n 's/^version = "\(.*\)"$/\1/p' java/build.gradle.kts)"
+          typescript="$(jq -r .version typescript/package.json)"
+          if [ "${GITHUB_REF_NAME}" != "v${java}" ] || [ "${GITHUB_REF_NAME}" != "v${typescript}" ]; then
+            echo "::error::タグは ${GITHUB_REF_NAME} ですが、java/build.gradle.kts の version は ${java}、typescript/package.json の version は ${typescript} です"
+            exit 1
+          fi
+
+  verify:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: 配るファイルと SHA-256 を作る
+        run: |
+          mkdir dist
+          (cd java && ./gradlew bootJar && cp build/libs/fsa.jar ../dist/)
+          (cd typescript && npm ci && npm pack && mv feature-scale-analyzer-typescript-*.tgz ../dist/fsa.tgz)
+          cd dist
+          for file in fsa.jar fsa.tgz; do sha256sum "${file}" > "${file}.sha256"; done
+          cat ./*.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  # 書き込みの権限はこのジョブだけに与える。ソースも依存も取ってこない。
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: GitHub Releases に出す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/* --verify-tag --generate-notes
