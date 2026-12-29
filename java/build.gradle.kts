@@ -64,6 +64,12 @@ tasks.jar {
     enabled = false
 }
 
+// samples/self-analysis の設定で使う依存 JAR
+tasks.register<Sync>("selfAnalysisClasspath") {
+    from(configurations.runtimeClasspath)
+    into(layout.buildDirectory.dir("self-analysis-cp"))
+}
+
 tasks.test {
     useJUnitPlatform()
     maxHeapSize = "2g"

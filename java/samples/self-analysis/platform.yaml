@@ -1,0 +1,9 @@
+# どのコマンドも使う、起動の処理と共通の型
+schemaVersion: "1.0"
+rules:
+  - id: main
+    class: { fqcn: cherry.fsa.cli.Main }
+  - id: command-line
+    class: { fqcn: cherry.fsa.cli.FsaCommandLine }
+  - id: core
+    file: "**/cherry/fsa/core/**"

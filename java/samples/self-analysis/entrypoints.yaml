@@ -1,0 +1,15 @@
+# 3 つのサブコマンドを、それぞれ 1 つの機能とする
+schemaVersion: "1.0"
+features:
+  - featureId: ANALYZE
+    description: ソースを解析して、機能別の規模を出力する
+    entrypoints:
+      - method: cherry.fsa.cli.AnalyzeCommand#call()
+  - featureId: REPORT
+    description: 中間データから、按分と出力をやり直す
+    entrypoints:
+      - method: cherry.fsa.cli.ReportCommand#call()
+  - featureId: SUGGEST_ENTRYPOINTS
+    description: 入口の候補を拾って、定義のひな形を書く
+    entrypoints:
+      - method: cherry.fsa.cli.SuggestEntrypointsCommand#call()

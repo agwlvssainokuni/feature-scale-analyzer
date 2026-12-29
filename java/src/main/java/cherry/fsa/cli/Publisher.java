@@ -26,10 +26,14 @@ import cherry.fsa.run.IntermediateData;
 import cherry.fsa.run.IntermediateWriter;
 import cherry.fsa.run.RunDirectory;
 import cherry.fsa.run.RunInfo;
-import java.util.concurrent.Callable;
 
 /** 中間データを書き、按分して、結果を書く。{@code analyze} と {@code report} で同じ。 */
 final class Publisher {
+
+    /** 実行のディレクトリを作った後の処理。終了コードを返す。 */
+    interface Work {
+        int run() throws Exception;
+    }
 
     private final Console console;
     private final RunDirectory directory;
@@ -45,9 +49,9 @@ final class Publisher {
     }
 
     /** 失敗したら、調べられるように実行のディレクトリを残したことを知らせる。 */
-    int keepOnFailure(Callable<Integer> task) throws Exception {
+    int keepOnFailure(Work work) throws Exception {
         try {
-            return task.call();
+            return work.run();
         } catch (Exception | Error e) {
             console.warn(Message.RUN_DIRECTORY_KEPT, directory.path());
             throw e;

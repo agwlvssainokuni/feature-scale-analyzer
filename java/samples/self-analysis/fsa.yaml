@@ -1,0 +1,9 @@
+# このツール自身を測る設定。パスは、このファイルのある場所から解く
+schemaVersion: "1.0"
+projectRoot: ../..
+entrypoints: entrypoints.yaml
+platform: platform.yaml
+outputDir: ../../fsa-out
+format: [jsonl, json, csv, md]
+exclude: ["samples/**"]
+classpath: [../../build/self-analysis-cp]
