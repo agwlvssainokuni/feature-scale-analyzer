@@ -21,7 +21,7 @@ import path from "node:path";
 import { temporaryDirectory } from "./helpers.ts";
 
 const ROOT = path.dirname(import.meta.dirname);
-const SHOP = path.join(ROOT, "test/fixtures/shop");
+const SHOP = path.join(ROOT, "samples/shop");
 
 function node(...args: string[]): string {
   const { status, stdout, stderr } = spawnSync(process.execPath, args, { encoding: "utf8" });

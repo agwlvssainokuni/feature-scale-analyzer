@@ -25,7 +25,7 @@ import { Fraction } from "../src/core/fraction.ts";
 import { projectWith, temporaryDirectory } from "./helpers.ts";
 import type { Files } from "./helpers.ts";
 
-const SHOP = path.join(import.meta.dirname, "fixtures", "shop");
+const SHOP = path.join(import.meta.dirname, "..", "samples", "shop");
 
 interface Run {
   code: number;

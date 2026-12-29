@@ -21,8 +21,8 @@ npm run build
 
 ```sh
 node dist/fsa.mjs analyze \
-  --project-root test/fixtures/shop \
-  --entrypoints test/fixtures/shop/entrypoints.yaml
+  --project-root samples/shop \
+  --entrypoints samples/shop/entrypoints.yaml
 ```
 
 `fsa-out/<実行 ID>/report.md` に、次のような表ができます（列は一部です）。
@@ -68,7 +68,15 @@ node dist/fsa.mjs analyze \
 
 終了コードは、0 が正常、1 が入力の誤り、2 が総量の不一致、3 が内部エラーです。
 
-定義の例が [`samples/`](samples/) にあります。実際のアプリ 2 つと、このツール自身のものです。自分自身は次のように測れます。
+定義の例が [`samples/`](samples/) にあります。
+
+| 見本 | 測るもの |
+| --- | --- |
+| `shop` | 付属の小さなアプリ。ソースも入っている |
+| `mastermeister6`・`mastersmith3` | 実際のアプリの画面。定義だけで、ソースは別のリポジトリ |
+| `self-analysis` | このツール自身 |
+
+自分自身は次のように測れます。
 
 ```sh
 node dist/fsa.mjs analyze --project-root . --entrypoints samples/self-analysis/entrypoints.yaml
