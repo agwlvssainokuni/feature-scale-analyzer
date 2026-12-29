@@ -16,12 +16,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { Glob } from "../src/project/glob.ts";
+import { Exclude } from "../src/project/glob.ts";
 import { isTarget, scanProject } from "../src/project/scan.ts";
 import { Codebase } from "../src/source/codebase.ts";
 import { compiler, problemsOf, projectWith } from "./helpers.ts";
 
-const scan = (root: string, ...excludes: string[]) => scanProject(compiler(), root, excludes.map((text) => new Glob(text, "OPTION")));
+const scan = (root: string, ...excludes: string[]) => scanProject(compiler(), root, excludes.map((text) => new Exclude(text, "OPTION")));
 const json = (value: unknown) => JSON.stringify(value);
 const names = (files: readonly { relativePath: string }[]) => files.map((f) => f.relativePath);
 

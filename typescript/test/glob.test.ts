@@ -17,7 +17,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Glob, globProblem } from "../src/project/glob.ts";
 
-const matches = (glob: string, path: string) => new Glob(glob, "OPTION").matches(path);
+const matches = (glob: string, path: string) => new Glob(glob).matches(path);
 
 test("glob は相対パスの全体に当てる", () => {
   const cases: [glob: string, hit: string[], miss: string[]][] = [
@@ -42,7 +42,7 @@ test("** をいくつ並べても、すぐに終わる", () => {
 
 test("使えない書き方は誤り", () => {
   for (const glob of ["", "a[bc].ts", "{a,b}.ts", "a\\b.ts", "/src/a.ts", "src//a.ts", "src/", "./a.ts", "src/../a.ts", "src/**.ts", "a**/b.ts"]) {
-    assert.ok(globProblem(glob) !== undefined, `${glob} は誤り`);
+    assert.ok(globProblem(glob, "パターン") !== undefined, `${glob} は誤り`);
   }
-  for (const glob of ["**", "a.ts", "src/**/*.ts", "a*b?.ts", "..a/b.ts"]) assert.equal(globProblem(glob), undefined);
+  for (const glob of ["**", "a.ts", "src/**/*.ts", "a*b?.ts", "..a/b.ts"]) assert.equal(globProblem(glob, "パターン"), undefined);
 });

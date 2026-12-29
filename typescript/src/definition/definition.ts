@@ -13,12 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import fs from "node:fs";
-import path from "node:path";
-import { InputError, errorName } from "../core/problems.ts";
-import { GLOB_FIX, Glob, globProblem } from "../project/glob.ts";
-import { readDocument } from "./document.ts";
+import { Exclude, GLOB_FIX, globProblem } from "../project/glob.ts";
+import { checkSchemaVersion, readDocument } from "./document.ts";
 import type { Entry } from "./document.ts";
+import { readDefinitionFile } from "./file.ts";
 
 /** 機能の起点。route は画面のルートのパス、unit は `<対象ルートからの相対パス>#<関数の名前>`。 */
 export interface Entrypoint {
@@ -41,11 +39,8 @@ export interface Definition {
   features: Feature[];
   /** わざとどの機能にも割り当てないルート（書いたまま）。 */
   ignoredRoutes: string[];
-  excludes: Glob[];
+  excludes: Exclude[];
 }
-
-const SIZE_LIMIT = 10 * 1024 * 1024;
-const FORMATS: Readonly<Record<string, "YAML" | "JSON">> = { ".yaml": "YAML", ".yml": "YAML", ".json": "JSON" };
 
 /** 起点のキー。method は Java 版のもので、このツールは読み飛ばす。 */
 const ENTRYPOINT_KEYS = ["route", "unit", "method"] as const;
@@ -57,25 +52,7 @@ const FEATURES_FIX = "features に機能を 1 件以上書いてください。"
 
 /** エントリポイント定義のファイルを読む。name は誤りの文に出す名前（利用者が書いたままのパス）。 */
 export function loadDefinition(file: string, name: string): Definition {
-  const fail = (reason: string, fix: string): never => {
-    throw new InputError([{ reason, fix, file: name, item: "--entrypoints" }]);
-  };
-  const format = FORMATS[path.extname(file).toLowerCase()];
-  if (!format) return fail("エントリポイント定義の拡張子が .yaml・.yml・.json のどれでもありません", "YAML（.yaml・.yml）か JSON（.json）のファイルを指定してください。");
-  let bytes: Uint8Array;
-  try {
-    if (fs.statSync(file).size > SIZE_LIMIT) return fail("エントリポイント定義が 10 MB を超えています", "10 MB 以下のファイルにしてください。");
-    bytes = fs.readFileSync(file);
-  } catch (e) {
-    if (e instanceof InputError) throw e;
-    return fail(`エントリポイント定義を読めません（${errorName(e)}）`, "読めるエントリポイント定義のファイルを指定してください。");
-  }
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return fail("エントリポイント定義が UTF-8 ではありません", "文字コードを UTF-8 にして保存し直してください。");
-  }
+  const { text, format } = readDefinitionFile(file, name, { title: "エントリポイント定義", option: "--entrypoints", formats: ["YAML", "JSON"] });
   return parseDefinition(text, name, format);
 }
 
@@ -92,11 +69,7 @@ function readDefinition(root: Entry): Definition {
   }
   fields.allowOnly(["schemaVersion", "features", "ignoredRoutes", "excludes"]);
 
-  const version = fields.get("schemaVersion");
-  if (version && !/^1(\.[0-9]+)*$/.test(version.string ?? version.numberText ?? "")) {
-    version.report("schemaVersion が 1 系の版（1・1.0 など）ではありません", 'schemaVersion には "1.0" を書いてください。');
-  }
-
+  checkSchemaVersion(fields);
   const features = fields.get("features");
   if (features) definition.features = readFeatures(features);
   else root.report("必須の項目 features がありません", FEATURES_FIX);
@@ -218,14 +191,14 @@ function readIgnoredRoutes(entry: Entry): string[] {
   return paths;
 }
 
-function readExcludes(entry: Entry): Glob[] {
-  const globs: Glob[] = [];
+function readExcludes(entry: Entry): Exclude[] {
+  const globs: Exclude[] = [];
   for (const element of optionalElementsOf(entry, "excludes", "excludes には、除外のパターンを「- e2e/**」のように並べて書いてください。")) {
     const text = element.string;
-    const problem = text === undefined ? "excludes の値が文字列ではありません" : globProblem(text);
+    const problem = text === undefined ? "excludes の値が文字列ではありません" : globProblem(text, "除外のパターン");
     if (text === undefined || problem !== undefined) element.report(problem!, GLOB_FIX);
     else if (globs.some((g) => g.text === text)) element.report(`excludes の値 ${text} が重なっています`, "同じパターンは 1 度だけ書いてください。");
-    else globs.push(new Glob(text, "DEFINITION"));
+    else globs.push(new Exclude(text, "DEFINITION"));
   }
   return globs;
 }

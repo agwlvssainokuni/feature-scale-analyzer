@@ -63,6 +63,7 @@ node dist/fsa.mjs analyze \
 | --- | --- | --- |
 | `--project-root` | 解析するプロジェクトのディレクトリ（必須） | |
 | `--entrypoints` | 機能の定義の YAML か JSON（必須） | |
+| `--platform` | 基盤コード定義の YAML・JSON・CSV | なし |
 | `--output-dir` | 出力先 | `./fsa-out` |
 | `--allocation` | 複数の機能が使うコードの分け方。`EQUAL_REACH`（等分）か `CALL_COUNT`（呼び出しの数の比） | `EQUAL_REACH` |
 | `--exclude` | 数えないファイルの glob。何度でも書ける | なし |
@@ -77,7 +78,7 @@ node dist/fsa.mjs analyze \
 | `mastermeister6`・`mastersmith3` | 実際のアプリの画面。定義だけで、ソースは別のリポジトリ |
 | `self-analysis` | このツール自身 |
 
-自分自身は次のように測れます。
+`self-analysis` 以外には、アプリの枠を分ける `platform.yaml` もあります。自分自身は次のように測れます。
 
 ```sh
 node dist/fsa.mjs analyze --project-root . --entrypoints samples/self-analysis/entrypoints.yaml
@@ -101,19 +102,31 @@ node dist/fsa.mjs analyze --project-root . --entrypoints samples/self-analysis/e
   npx fsa analyze --project-root <対象> --entrypoints <定義>
   ```
 
+## 基盤コード定義
+
+アプリの枠や共通の部品など、どの機能の規模にも入れないコードを書き、`--platform` で渡します。Java 版と共通の形式で、すべての書き方は[基盤コード定義の形式](../docs/platform-format.md)にあります。
+
+```yaml
+schemaVersion: "1.0"
+rules:
+  - id: app
+    file: "src/app/**"                      # ファイル（glob）
+  - unit: src/components/Layout.tsx#Layout  # 関数
+```
+
 ## 結果の見方
 
 まず、レポートの次の 2 か所を確かめてください。
 
-- **3 章の「未到達のファイル」**：どの機能からも届かなかったコードです。使っていないコードのほか、アプリの枠（共通のレイアウトなど）や、割り当て漏れの画面のコードも入ります。
-- **4 章の「要確認」**：割り当て漏れのルート、見つからなかった起点、呼び出し先を決められなかったところです。定義を直して測り直すと、未到達が減ります。
+- **4 章の「未到達のファイル」**：どの機能からも届かなかったコードです。使っていないコードのほか、アプリの枠（共通のレイアウトなど）や、割り当て漏れの画面のコードも入ります。アプリの枠は、[基盤コード定義](#基盤コード定義)に書くと分けられます。
+- **5 章の「要確認」**：割り当て漏れのルート、見つからなかった起点、呼び出し先を決められなかったところです。定義を直して測り直すと、未到達が減ります。
 
 読めないルートの書き方などの制限は、仕様書の[制限](docs/specification.md#13-制限)にあります。
 
 ## 文書
 
 - [仕様書](docs/specification.md)：数え方、出力の形式、警告、制限
-- [エントリポイント定義の形式](../docs/definition-format.md)
+- [エントリポイント定義の形式](../docs/definition-format.md)・[基盤コード定義の形式](../docs/platform-format.md)
 
 ## 開発
 

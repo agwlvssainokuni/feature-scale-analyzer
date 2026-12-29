@@ -21,7 +21,7 @@ import { InputError } from "../core/problems.ts";
 import type { Problem } from "../core/problems.ts";
 import { compareText } from "../core/text.ts";
 import { EXCLUDES_NAME } from "./glob.ts";
-import type { Glob, GlobUse } from "./glob.ts";
+import type { Exclude, ExcludeUse } from "./glob.ts";
 
 export interface ProjectFile {
   /** 対象ルートからの相対パス（`/` 区切り）。 */
@@ -46,7 +46,7 @@ export interface ProjectScan {
   programFiles: string[];
   options: ts.CompilerOptions;
   /** 除外の glob ごとの、当たったファイルの数（書いた順）。 */
-  globUses: GlobUse[];
+  globUses: ExcludeUse[];
   /** `references` をたどったときに使った設定（対象の多い順）。先頭のものをコンパイラの設定にした。たどらなければ空。 */
   followedConfigs: FollowedConfig[];
   /** 設定を 1 つにまとめられなかったところの警告。 */
@@ -65,7 +65,7 @@ export function isTarget(relativePath: string): boolean {
 }
 
 /** 対象ルート直下の tsconfig.json から、計測するファイルを決める。 */
-export function scanProject(compiler: Compiler, projectRoot: string, excludes: readonly Glob[] = []): ProjectScan {
+export function scanProject(compiler: Compiler, projectRoot: string, excludes: readonly Exclude[] = []): ProjectScan {
   const rootDir = findRoot(projectRoot);
   const reader = new ConfigReader(compiler, rootDir);
   const root = reader.read(path.join(rootDir, "tsconfig.json"));

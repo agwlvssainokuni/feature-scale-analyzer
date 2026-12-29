@@ -39,6 +39,22 @@ export class InputError extends Error {
   }
 }
 
+/** 互いに関わりのない入力をすべて読む。誤りがあれば、合わせて投げる。 */
+export function readAll<T extends readonly unknown[]>(...readers: { [K in keyof T]: () => T[K] }): T {
+  const problems: Problem[] = [];
+  const values = readers.map((read) => {
+    try {
+      return read();
+    } catch (e) {
+      if (!(e instanceof InputError)) throw e;
+      problems.push(...e.problems);
+      return undefined;
+    }
+  });
+  if (problems.length > 0) throw new InputError(problems);
+  return values as unknown as T;
+}
+
 /** ツールの内部で成り立つはずのことが崩れている。 */
 export class InternalError extends Error {
   constructor(message: string) {

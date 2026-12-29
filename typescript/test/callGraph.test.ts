@@ -19,12 +19,12 @@ import { buildCallGraph } from "../src/analysis/callGraph.ts";
 import type { CallGraph } from "../src/analysis/callGraph.ts";
 import { Callers } from "../src/analysis/callers.ts";
 import { DeclaredCallees } from "../src/analysis/declared.ts";
-import { Glob } from "../src/project/glob.ts";
+import { Exclude } from "../src/project/glob.ts";
 import { REACT_TYPES, codebaseOf } from "./helpers.ts";
 import type { Files } from "./helpers.ts";
 
 function graphOf(files: Files, ...excludes: string[]): CallGraph {
-  const codebase = codebaseOf({ ...REACT_TYPES, ...files }, excludes.map((text) => new Glob(text, "OPTION")));
+  const codebase = codebaseOf({ ...REACT_TYPES, ...files }, excludes.map((text) => new Exclude(text, "OPTION")));
   const declared = new DeclaredCallees(codebase);
   return buildCallGraph(codebase, declared, new Callers(codebase, declared), new Set());
 }

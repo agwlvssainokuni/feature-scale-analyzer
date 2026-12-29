@@ -51,7 +51,7 @@ function visitOf(featureId: string, text: string): Visit {
 /** features は、機能ごとの到達した単位。 */
 function allocated(files: MeasuredFile[], features: Record<string, string[]>, more: Partial<AllocationInput> = {}): Allocation {
   const visits = Object.entries(features).flatMap(([id, units]) => units.map((unit) => visitOf(id, unit)));
-  const allocation = allocate({ mode: "EQUAL_REACH", featureIds: Object.keys(features), files, declarations: [], visits, ...more });
+  const allocation = allocate({ mode: "EQUAL_REACH", featureIds: Object.keys(features), files, declarations: [], visits, platformRules: [], ...more });
   assert.equal(reconcile(allocation).isBalanced, true);
   return allocation;
 }
@@ -124,6 +124,22 @@ test("明細は、行き先・ファイル・単位・行のあるところご�
   );
 });
 
+test("基盤の規則に当たるファイルと単位は、到達によらず基盤に入れる。ファイルの規則、書いた順で最初の規則に数える", () => {
+  const files = [file("a.ts", { a: [3], b: [1], c: [1] }, [5]), file("lib/x.ts", { x: [4] }, [1], [0, 1]), file("lib/bad.ts", {}, [2], [0], "誤り")];
+  const platformRules = [
+    { ruleId: "unit", kind: "unit", pattern: "lib/x.ts#x" },
+    { ruleId: "a", kind: "unit", pattern: "a.ts#a" },
+    { ruleId: "again", kind: "unit", pattern: "a.ts#a" },
+    { ruleId: "lib", kind: "file", pattern: "lib/**" },
+    { ruleId: "none", kind: "file", pattern: "none/**" },
+  ] as const;
+  const result = allocated(files, { F: ["a.ts#a", "a.ts#b", "lib/x.ts#x"] }, { platformRules });
+  // a.ts の単位の外の 5 行は、基盤 3：F 1：未到達 1 で分ける。
+  assert.deepEqual(result.platform.map((p) => [p.rule.ruleId, p.matched, text(p.lines)]), [["unit", 1, "0 0 0"], ["a", 1, "6 0 0"], ["again", 1, "0 0 0"], ["lib", 2, "7 1 0"], ["none", 0, "0 0 0"]]);
+  assert.deepEqual([text(result.buckets.PLATFORM), text(result.buckets.UNREACHED), text(result.buckets.UNPARSED), featuresOf(result).F], ["13 1 0", "2 0 0", "0 0 0", ["1 0 0", "1 0 0", "0 0 0"]]);
+  assert.deepEqual([result.features[0]?.reachedUnits, result.unreachedFiles.map((f) => f.unreachedUnits)], [3, [["c"]]]);
+});
+
 test("解析できないファイルの行は、すべて解析不可に入れる", () => {
   const result = allocated([file("bad.ts", {}, [5, 1, 2], [0], "';' expected.")], { F: [] });
   assert.equal(text(result.buckets.UNPARSED), "5 1 2");
@@ -153,7 +169,7 @@ test("四捨五入した表示の値の和が総量と違えば、その差を�
 
 test("計測した行より多い宣言の行や、定義にない機能への到達は、内部の誤りにする", () => {
   const isInternal = (e: unknown) => e instanceof InternalError;
-  const base = { mode: "EQUAL_REACH", featureIds: ["F"], visits: [visitOf("X", "a.ts#a")] } as const;
+  const base = { mode: "EQUAL_REACH", featureIds: ["F"], visits: [visitOf("X", "a.ts#a")], platformRules: [] } as const;
   assert.throws(() => allocate({ ...base, files: [file("a.ts", { a: [1] }, [0])], declarations: [] }), isInternal);
   const declarations = [{ relativePath: "t.ts", name: "T", lines: lines([2]), usedBy: new Set<string>() }];
   assert.throws(() => allocate({ ...base, files: [file("t.ts", {}, [1])], declarations }), isInternal);

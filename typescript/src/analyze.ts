@@ -15,6 +15,8 @@
  */
 import path from "node:path";
 import type { allocate } from "./allocation/allocate.ts";
+import { unusedRuleWarning } from "./allocation/platform.ts";
+import type { PlatformUse } from "./allocation/platform.ts";
 import { reconcile } from "./allocation/reconcile.ts";
 import { buildCallGraph } from "./analysis/callGraph.ts";
 import type { CallGraph } from "./analysis/callGraph.ts";
@@ -25,15 +27,18 @@ import { DeclaredCallees } from "./analysis/declared.ts";
 import { readRoutes } from "./analysis/routes.ts";
 import type { Route } from "./analysis/routes.ts";
 import { Compiler } from "./compiler/compiler.ts";
+import { readAll } from "./core/problems.ts";
 import { visible } from "./core/text.ts";
 import { loadDefinition } from "./definition/definition.ts";
 import type { Definition } from "./definition/definition.ts";
+import { loadPlatformRules } from "./definition/platform.ts";
+import type { PlatformRule } from "./definition/platform.ts";
 import type { Options } from "./options.ts";
 import { RECONCILIATION_FILE, UNRESOLVED_FILE, renderReconciliation, renderUnresolved } from "./output/json.ts";
 import { renderReport } from "./output/report.ts";
 import { createRunDirectory, writeResult } from "./output/runDirectory.ts";
 import type { RunDirectory } from "./output/runDirectory.ts";
-import type { Glob } from "./project/glob.ts";
+import type { Exclude } from "./project/glob.ts";
 import { unusedGlobWarning } from "./project/glob.ts";
 import { scanProject } from "./project/scan.ts";
 import type { ProjectScan } from "./project/scan.ts";
@@ -73,7 +78,11 @@ interface Inspection {
  */
 export function analyze(options: Options, env: Environment, onCreate: (directory: RunDirectory) => void): boolean {
   const startedAt = env.now();
-  const definition = loadDefinition(path.resolve(env.cwd, options.entrypoints), options.entrypoints);
+  const { entrypoints, platform } = options;
+  const [definition, platformRules] = readAll<[Definition, PlatformRule[]]>(
+    () => loadDefinition(path.resolve(env.cwd, entrypoints), entrypoints),
+    () => (platform === undefined ? [] : loadPlatformRules(path.resolve(env.cwd, platform), platform)),
+  );
   const { scan, files, routes, graph, declarations } = inspect(definition, options, env);
 
   const signatures = new Set(files.flatMap((f) => f.units).map((u) => u.signature));
@@ -86,7 +95,8 @@ export function analyze(options: Options, env: Environment, onCreate: (directory
   warnAboutRoutes(coverage, env);
   env.stdout(`到達解析が終わりました（機能 ${definition.features.length} 件、呼び出し箇所 ${graph.edges.length} 件）\n`);
 
-  const allocation = env.allocate({ mode: options.allocation, featureIds: definition.features.map((f) => f.featureId), files, declarations, visits });
+  const allocation = env.allocate({ mode: options.allocation, featureIds: definition.features.map((f) => f.featureId), files, declarations, visits, platformRules });
+  warnAboutPlatform(allocation.platform, env);
   const reconciliation = reconcile(allocation);
   const { runId } = directory;
   writeResult(directory, "report.md", renderReport({ runId, startedAt, definition, scan, files, graph, entryWarnings, coverage, allocation, reconciliation }));
@@ -133,8 +143,8 @@ function inspect(definition: Definition, options: Options, env: Environment): In
 }
 
 /** 定義と引数の glob を合わせる。同じ glob は、先に書いたものだけを残す。 */
-function mergeGlobs(...lists: readonly (readonly Glob[])[]): Glob[] {
-  const merged = new Map<string, Glob>();
+function mergeGlobs(...lists: readonly (readonly Exclude[])[]): Exclude[] {
+  const merged = new Map<string, Exclude>();
   for (const glob of lists.flat()) if (!merged.has(glob.text)) merged.set(glob.text, glob);
   return [...merged.values()];
 }
@@ -144,6 +154,10 @@ function warnAboutEntries(warnings: readonly EntryWarning[], env: Environment): 
     const { subject, predicate } = describeEntryWarning(warning);
     env.stderr(`警告：機能 ${warning.featureId} の起点の${subject} ${visible(warning.text)} ${visible(predicate)}（ほかの起点の解析は続けます）。\n`);
   }
+}
+
+function warnAboutPlatform(uses: readonly PlatformUse[], env: Environment): void {
+  for (const { rule, matched } of uses) if (matched === 0) env.stderr(`警告：${unusedRuleWarning(rule)}。\n`);
 }
 
 function warnAboutRoutes({ ignored, unassigned }: RouteCoverage, env: Environment): void {

@@ -58,6 +58,7 @@ export interface RunResult {
 }
 
 const BUCKET_NAMES: Readonly<Record<Bucket, string>> = {
+  PLATFORM: "基盤",
   UNREACHED: "未到達",
   NO_UNIT: "単位なし",
   UNATTRIBUTED: "未帰属",
@@ -99,6 +100,7 @@ export function renderReport(result: RunResult): string {
   ]);
   writeReconciliation(out, result);
   writeFeatures(out, result);
+  writePlatform(out, result);
   writeBuckets(out, result);
   writeFindings(out, result);
   writeMethod(out, result);
@@ -110,7 +112,7 @@ function writeReconciliation(out: MarkdownWriter, { allocation: { totals }, reco
   const verdict = (ok: boolean) => (ok ? "OK" : "NG");
   out.heading(2, "1. 総量の整合");
   out.paragraph(
-    "code・comment・blank のそれぞれで「各機能の合計 ＋ 未到達・単位なし・未帰属・解析不可の枠 ＝ 全体総量」を、丸める前の正確な分数で確かめます。差がすべて 0 なら OK です。",
+    "code・comment・blank のそれぞれで「各機能の合計 ＋ 基盤・未到達・単位なし・未帰属・解析不可の枠 ＝ 全体総量」を、丸める前の正確な分数で確かめます。差がすべて 0 なら OK です。",
   );
   out.table(
     [text("行の種類"), number("全体総量"), number("行き先の合計"), number("差"), text("判定")],
@@ -151,8 +153,26 @@ function writeFeatures(out: MarkdownWriter, { definition, allocation: { features
   );
 }
 
+function writePlatform(out: MarkdownWriter, { allocation: { platform, buckets } }: RunResult): void {
+  out.heading(2, "3. 基盤の枠");
+  if (platform.length === 0) {
+    out.paragraph("基盤コード定義（--platform）の規則はありません。");
+    return;
+  }
+  out.paragraph(
+    "基盤コード定義の規則に当たった行で、機能には按分していません。規則ごとの行の数です（1 つの行は、最初に当たった規則にだけ数えます。ファイルの規則を先に、同じ種類の中では書いた順に見ます）。当たった数は、規則に当たるファイルか単位の数で、先の規則に数えたものも含みます。",
+  );
+  out.table(
+    [text("規則"), text("種類"), text("パターン"), number("当たった数"), ...LINE_KINDS.map(number), ...LINE_KINDS.map((kind) => number(`${kind}（正確な値）`))],
+    [
+      ...platform.map(({ rule, matched, lines }) => [rule.ruleId, rule.kind, rule.pattern, matched, ...shown(lines), ...exact(lines)]),
+      ["合計", "", "", "", ...shown(buckets.PLATFORM), ...exact(buckets.PLATFORM)],
+    ],
+  );
+}
+
 function writeBuckets(out: MarkdownWriter, { allocation: { buckets, unreachedFiles } }: RunResult): void {
-  out.heading(2, "3. 未到達・単位なし・未帰属・解析不可の枠");
+  out.heading(2, "4. 未到達・単位なし・未帰属・解析不可の枠");
   out.list([
     "未到達：どの機能も到達しない単位の行と、単位の外の行をその比率で分けた分。",
     "単位なし：単位（関数やクラスのメンバーなど）が 1 つもないファイルの行のうち、使う機能を決められなかったもの（どこからも使わない型、起動の処理など）。",
@@ -161,7 +181,7 @@ function writeBuckets(out: MarkdownWriter, { allocation: { buckets, unreachedFil
   ]);
   out.table(
     [text("枠"), ...LINE_KINDS.map(number), ...LINE_KINDS.map((kind) => number(`${kind}（正確な値）`))],
-    BUCKETS.map((bucket) => [`${BUCKET_NAMES[bucket]}（${bucket}）`, ...shown(buckets[bucket]), ...exact(buckets[bucket])]),
+    BUCKETS.filter((bucket) => bucket !== "PLATFORM").map((bucket) => [`${BUCKET_NAMES[bucket]}（${bucket}）`, ...shown(buckets[bucket]), ...exact(buckets[bucket])]),
   );
 
   out.heading(3, "未到達のファイル");
@@ -171,7 +191,7 @@ function writeBuckets(out: MarkdownWriter, { allocation: { buckets, unreachedFil
   }
   const untouched = unreachedFiles.filter((f) => f.unreachedUnits.length === f.unitCount).length;
   out.paragraph(
-    `未到達の行があるファイルは ${unreachedFiles.length} 件です（うち ${untouched} 件は、どの単位にも到達していません）。未到達の code の多い順に並べています。使っていないコードのほか、どの機能の画面からも呼ばないアプリの枠（入口や共通のレイアウトなど）、機能への割り当て漏れや呼び出し先を決められなかったところ（どちらも「4. 要確認」）の先も、未到達になります。`,
+    `未到達の行があるファイルは ${unreachedFiles.length} 件です（うち ${untouched} 件は、どの単位にも到達していません）。未到達の code の多い順に並べています。使っていないコードのほか、どの機能の画面からも呼ばないアプリの枠（入口や共通のレイアウトなど。基盤コード定義に書けば基盤の枠に分けられます）、機能への割り当て漏れや呼び出し先を決められなかったところ（どちらも「5. 要確認」）の先も、未到達になります。`,
   );
   out.table(
     [text("ファイル"), ...LINE_KINDS.map((kind) => number(`未到達の ${kind}`)), number("ファイルの code"), text("到達しない単位")],
@@ -183,7 +203,7 @@ function writeBuckets(out: MarkdownWriter, { allocation: { buckets, unreachedFil
 }
 
 function writeFindings(out: MarkdownWriter, { graph, files, entryWarnings, coverage }: RunResult): void {
-  out.heading(2, "4. 要確認");
+  out.heading(2, "5. 要確認");
   writeUnresolved(out, graph.unresolved);
 
   out.heading(3, "解析できなかったファイル");
@@ -246,7 +266,7 @@ function writeUnresolved(out: MarkdownWriter, unresolved: readonly UnresolvedCal
 }
 
 function writeMethod(out: MarkdownWriter, { allocation: { mode }, graph, scan: { globUses, followedConfigs, warnings } }: RunResult): void {
-  out.heading(2, "5. 算出方法");
+  out.heading(2, "6. 算出方法");
   const items: (string | string[])[] = [
     "行の分類：物理行（LF・CRLF・CR で区切る）を、コメントの外に空白でない文字があれば code、コメントの中にだけあれば comment、どちらもなければ blank とします。文字列・テンプレートリテラル・正規表現・JSX のテキストの中の `//` はコメントとみなしません。",
     "行の帰属：各行を、単位（最上位の名前のある関数・クラスのメンバー・memo と forwardRef で包んだ関数・既定のエクスポート）の中、単位の外、未帰属のどれか 1 つに振り分けます。単位の外のコメントと空行は直後のコードに属し、ファイル末尾のものは未帰属です。",
@@ -256,6 +276,7 @@ function writeMethod(out: MarkdownWriter, { allocation: { mode }, graph, scan: {
     "単位でない関数：モジュールの直下のオブジェクトに書いた関数の行は単位の外に数えますが、呼ばれるものは中の呼び出しもたどります。どの機能のものかは、そのオブジェクトを使う単位への到達で決めます。要確認の呼び出し元では「(単位でない関数 行:列)」と表します。",
     "単位のないファイルの行：型・定数などの宣言は、その名前を書いた単位に到達した機能で等分します（別の宣言を通した使い方もたどります）。文言の辞書は 1 件ごとに、その鍵の文字列（`orders.title` など）を書いた単位に到達した機能で等分します。取り込みなどの残りの行は、ファイルの中の比率で分けます。起動の処理のように、機能の決まらないところも使う宣言は割り振りません。",
     `按分の方式：${mode}。${MODE_NOTES[mode]}、単位の外の行は、そのファイルの単位の行が各行き先に入った比率で、行の種類ごとに分けます。値は正確な分数で計算し、表示のときだけ小数第 2 位で四捨五入します。`,
+    "基盤：基盤コード定義の規則に当たる単位の行は、どの機能が到達していても基盤の枠に入れます。ファイルの規則に当たるファイルは、すべての行を入れます。到達は変えないので、基盤のコードを通った先もたどります。",
     `外部の呼び出し（対象のファイルの外の宣言か、単位でないものの呼び出し）：${graph.externalCalls} 件（到達にも未解決にも使いません）`,
   ];
 

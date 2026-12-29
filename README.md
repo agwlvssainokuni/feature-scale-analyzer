@@ -3,7 +3,7 @@
 ソースコードを読み、**機能ごとのコードの規模**（code・comment・blank の行数）を計測するコマンドラインのツールです。
 機能の起点から呼び出しをたどり、ソースの全行を機能と枠に割り振ります。割り振った合計がソース全体の行数と一致することを、実行のたびに正確な分数で確かめます。
 
-Java と TypeScript は別々のツールで計測します。機能を書く[エントリポイント定義](docs/definition-format.md)の形式は共通です。
+Java と TypeScript は別々のツールで計測します。機能を書く[エントリポイント定義](docs/definition-format.md)と、機能に入れない共通のコードを書く[基盤コード定義](docs/platform-format.md)の形式は共通です。
 
 | 場所 | 対象 | 必要なもの | 文書 |
 | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ node dist/fsa.mjs analyze \
 | --- | --- | --- |
 | 数える単位 | メソッド | 関数（部品・フックを含む）・メソッド |
 | 起点 | `method` | `route`・`unit` |
-| 基盤の枠 | あり（`--platform`） | なし |
+| 基盤の規則 | `file`・`class`・`method` | `file`・`unit` |
 | 型・定数だけのファイル | 未到達 | 使う機能に割り振る |
 | 計測の結果のデータ | `report.md`・JSON・JSONL・CSV | `report.md`（JSON は整合と未解決の呼び出しだけ） |
 | 入口の候補を拾う・按分だけをやり直す | あり（`suggest-entrypoints`・`report`） | なし |

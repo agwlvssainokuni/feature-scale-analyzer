@@ -111,6 +111,7 @@ describe("付属のアプリの計測", () => {
       [
         ["CUSTOMERS", "323/8", "7/2", "29/4"],
         ["ORDERS", "429/8", "9/2", "41/4"],
+        ["PLATFORM", "0", "0", "0"],
         ["UNREACHED", "81/4", "2", "7/2"],
         ["NO_UNIT", "87/4", "1", "5"],
         ["UNATTRIBUTED", "0", "1", "0"],
@@ -119,16 +120,16 @@ describe("付属のアプリの計測", () => {
     );
   });
 
-  test("レポートに 5 つの章と、機能・未到達のファイル・未解決の呼び出しの表を書く", () => {
+  test("レポートに 6 つの章と、機能・未到達のファイル・未解決の呼び出しの表を書く", () => {
     assert.deepEqual(
       [...report.matchAll(/^## (.*)$/gm)].map((m) => m[1]),
-      ["1. 総量の整合", "2. 機能別の規模", "3. 未到達・単位なし・未帰属・解析不可の枠", "4. 要確認", "5. 算出方法"],
+      ["1. 総量の整合", "2. 機能別の規模", "3. 基盤の枠", "4. 未到達・単位なし・未帰属・解析不可の枠", "5. 要確認", "6. 算出方法"],
     );
     assert.match(section(report, "2. 機能別の規模"), /^\| ORDERS \| 受注の一覧と CSV の出力 \| 53\.63 \| 4\.50 \| 10\.25 \| 18\.00 \| 26\.13 \| 9\.50 \| 9 \|$/m);
     assert.match(section(report, "未到達のファイル"), /^\| src\/lib\/format\.ts \| 3\.50 \| 1\.00 \| 1\.00 \| 7 \| 2 件のうち 1 件：formatDate \|$/m);
     assert.match(section(report, "未解決の呼び出し"), /^\| src\/lib\/csv\.ts \| 7 \| src\/lib\/csv\.ts#toCsv \| column\(order\) \|$/m);
     assert.match(section(report, "どの機能にも割り当てていないルート"), /わざと外したルート（ignoredRoutes）：`\*`/);
-    assert.match(section(report, "5. 算出方法"), /除外のパターン（定義の excludes と --exclude）：なし/);
+    assert.match(section(report, "6. 算出方法"), /除外のパターン（定義の excludes と --exclude）：なし/);
   });
 
   test("按分方式を変えると、複数の機能が使う単位の分け方だけが変わる", () => {
@@ -136,7 +137,7 @@ describe("付属のアプリの計測", () => {
     assert.equal(code, EXIT_OK);
     const report = counted!["report.md"]!;
     assert.match(report, /^- 按分方式：CALL_COUNT$/m);
-    assert.match(section(report, "5. 算出方法"), /按分の方式：CALL_COUNT。単位の行は、機能ごとの呼び出しの数/);
+    assert.match(section(report, "6. 算出方法"), /按分の方式：CALL_COUNT。単位の行は、機能ごとの呼び出しの数/);
     const totals = (r: Record<string, string>) => (JSON.parse(r["result/reconciliation.json"]!) as { sumOfTargets: any[] }).sumOfTargets.map((t) => [t.featureId ?? t.bucket, t.code]);
     assert.notEqual(JSON.stringify(totals(counted!)), JSON.stringify(totals(results!)));
     assert.deepEqual(totals(counted!).slice(2), totals(results!).slice(2));
@@ -208,7 +209,7 @@ describe("除外", () => {
     assert.equal(code, EXIT_OK);
     assert.match(stdout, /^規模計測が終わりました（ファイル 1 件、単位 1 件、除外 2 件）$/m);
     assert.equal(stderr, "警告：除外のパターン none/** に当たるファイルがありません（綴りの誤りの疑いがあります。解析は続けます）。\n");
-    const method = section(results!["report.md"]!, "5. 算出方法");
+    const method = section(results!["report.md"]!, "6. 算出方法");
     assert.deepEqual(
       [...method.matchAll(/^ {2}- (.*?件)/gm)].map((m) => m[1]),
       ["`gen/**`（定義）：1 件", "`c.ts`（--exclude）：1 件", "`none/**`（--exclude）：0 件"],
@@ -229,7 +230,7 @@ test("references をたどったときは、読んだ設定をレポートに書
     definitionOf("unit: src/a.ts#a"),
   );
   assert.match(stdout, /ファイル 1 件/);
-  assert.match(section(results!["report.md"]!, "5. 算出方法"), /`tsconfig\.app\.json` のものを使いました.*\n {2}- `tsconfig\.app\.json`：1 件/);
+  assert.match(section(results!["report.md"]!, "6. 算出方法"), /`tsconfig\.app\.json` のものを使いました.*\n {2}- `tsconfig\.app\.json`：1 件/);
 });
 
 test("未解決の呼び出しは、理由ごとに 50 件までをレポートに載せ、全件を JSON に書く", () => {
@@ -238,6 +239,31 @@ test("未解決の呼び出しは、理由ごとに 50 件までをレポート�
   const shown = section(results!["report.md"]!, "未解決の呼び出し");
   assert.deepEqual([(shown.match(/^\| a\.ts /gm) ?? []).length, (JSON.parse(results!["result/unresolved.json"]!) as unknown[]).length], [50, 53]);
   assert.match(shown, /ほかに 3 件あります（全件は result\/unresolved\.json）。/);
+});
+
+describe("基盤の枠", () => {
+  const platform = (name: string, text: string) => {
+    const file = path.join(temporaryDirectory(), name);
+    fs.writeFileSync(file, text);
+    return `--platform=${file}`;
+  };
+
+  test("規則に当たるコードを、機能と未到達から分けて数える", () => {
+    const rules = 'rules:\n  - id: layout\n    unit: src/components/Layout.tsx#Layout\n  - id: entry\n    file: src/main.tsx\n  - class: { suffix: Util }\n  - file: "gone/**"\n';
+    const { code, stdout, stderr, results } = run(shop(platform("p.yaml", rules)));
+    assert.equal(code, EXIT_OK);
+    assert.match(stdout, /総量の整合 OK/);
+    assert.equal(stderr, "警告：基盤コード定義の規則 rule-4（file: gone/**）に当たるファイルがありません（綴りの誤りの疑いがあります。解析は続けます）。\n");
+    const rows = section(results!["report.md"]!, "3. 基盤の枠").split("\n").filter((line) => /^\| (layout|entry|rule-|合計)/.test(line));
+    assert.deepEqual(rows.map((row) => row.split(" | ").slice(0, 4).join(" | ")), ["| layout | unit | src/components/Layout.tsx#Layout | 1", "| entry | file | src/main.tsx | 1", "| rule-4 | file | gone/** | 0", "| 合計 |  |  | "]);
+    assert.doesNotMatch(section(results!["report.md"]!, "未到達のファイル"), /Layout\.tsx/);
+  });
+
+  test("エントリポイント定義と基盤コード定義の誤りは、合わせて示す", () => {
+    const { code, stderr, results } = run(["analyze", "--project-root", SHOP, "--entrypoints=none.yaml", platform("p.yaml", "rules:\n  - file: /a\n")]);
+    assert.deepEqual([code, results], [EXIT_INPUT_ERROR, undefined]);
+    assert.match(stderr, /エントリポイント定義を読めません（ENOENT）[^]*file のパターンが \/ で始まっています[^]*行：2\n {2}項目：rules\[0\]\.file/);
+  });
 });
 
 describe("終了コード", () => {

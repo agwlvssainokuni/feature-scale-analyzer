@@ -19,6 +19,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { loadDefinition, parseDefinition } from "../src/definition/definition.ts";
+import { loadPlatformRules, parsePlatformRules } from "../src/definition/platform.ts";
 import { problemsOf } from "./helpers.ts";
 
 const parse = (text: string) => parseDefinition(text, "fsa.yaml");
@@ -193,13 +194,52 @@ test("定義のファイルの拡張子・文字コード・大きさを確か�
   assert.match(reason("big.yaml", "#".repeat(10 * 1024 * 1024 + 1)), /10 MB を超えています/);
 });
 
+describe("基盤コード定義", () => {
+  const reasonsOf = (text: string, format: "YAML" | "CSV" = "YAML") => problemsOf(() => parsePlatformRules(text, "p", format)).map((p) => `${p.line ?? "-"} ${p.item ?? "-"}: ${p.reason}`);
+
+  test("形式によらず同じ規則になり、Java の規則は番号だけ数えて読み飛ばす", () => {
+    const yaml = parsePlatformRules('rules:\n  - id: ui\n    file: "src/ui/**"\n  - class: { suffix: Util }\n  - unit: src/App.tsx#App\n  - method: a.B#c\n', "p");
+    assert.deepEqual(yaml, [{ ruleId: "ui", kind: "file", pattern: "src/ui/**" }, { ruleId: "rule-3", kind: "unit", pattern: "src/App.tsx#App" }]);
+    const csv = 'id,granularity,matchBy,pattern\r\nui,FILE,GLOB,src/ui/**\r\n\r\n,CLASS,SUFFIX,Util\r\n,UNIT,SIGNATURE,"src/App.tsx#App"\r\n,METHOD,SIGNATURE,"a.B#c(int,int)"\r\n';
+    assert.deepEqual(parsePlatformRules(csv, "p", "CSV"), yaml);
+    assert.deepEqual(parsePlatformRules('{"rules": [{"id": "ui", "file": "src/ui/**"}, {"class": {"suffix": "Util"}}, {"unit": "src/App.tsx#App"}]}', "p", "JSON"), yaml);
+  });
+
+  test("誤りを、書いてある場所とともに集める", () => {
+    assert.deepEqual(reasonsOf('rules:\n  - file: "/a"\n  - unit: src/a.ts\n  - file: "a/**"\n    unit: a.ts#a\n  - id: rule-1\n    class: { suffix: Util, package: a }\n  - text\n'), [
+      "2 rules[0].file: file のパターンが / で始まっています（対象ルートからの相対パスで書きます）：/a",
+      "3 rules[1].unit: unit の値 src/a.ts が<相対パス>#<名前> の形ではありません",
+      "4 rules[2]: 規則に file・unit・class・method のちょうど 1 つが書かれていません",
+      "6 rules[3].id: 規則の id rule-1 が重なっています",
+      "7 rules[3].class: class に当て方がちょうど 1 つ書かれていません",
+      "8 rules[4]: 規則が対応表（マップ）ではありません",
+    ]);
+    assert.deepEqual(reasonsOf("rules:\n  - method: a.B#c\n"), ["2 rules: file と unit の規則が 1 つもありません（定義を取り違えていませんか）"]);
+  });
+
+  test("CSV の誤りは、引用の中の改行も数えた行で示す", () => {
+    const header = "id,granularity,matchBy,pattern\n";
+    assert.deepEqual(reasonsOf(`${header}a,FILE,GLOB,"x\n"\nb,FILE,FQCN,x\nc,FILE\n`, "CSV"), ["4 granularity: 粒度と当て方の組 FILE,FQCN が正しくありません", "5 -: 列の数が 2 です"]);
+    assert.deepEqual(reasonsOf(`${header}a,FILE,GLOB,"x"y\n`, "CSV"), ["2 -: CSV として読めません（閉じる二重引用符の後ろに余分な文字があります）"]);
+    assert.deepEqual([reasonsOf("", "CSV"), reasonsOf("id\n", "CSV")], [["- -: 中身がありません"], ["1 -: 見出しの行が正しくありません"]]);
+  });
+});
+
 describe("Java 版と共通の例", () => {
-  const root = path.join(import.meta.dirname, "../../testdata/definitions");
-  const examples = (directory: string) => fs.readdirSync(path.join(root, directory)).map((name) => path.join(root, directory, name));
+  const root = path.join(import.meta.dirname, "../../testdata");
+  const filesIn = (directory: string) => fs.readdirSync(path.join(root, directory)).map((name) => path.join(root, directory, name));
+  const examples = (directory: string) => filesIn(`definitions/${directory}`);
 
   test("同じ例を受け付ける", () => {
     assert.notEqual(examples("accepted").length, 0);
     for (const file of examples("accepted")) assert.equal(loadDefinition(file, file).features[0]?.entrypoints[0]?.kind, "route", file);
+  });
+
+  test("基盤コード定義も、同じ例を受け付け、同じ例を誤りにする", () => {
+    assert.notEqual(filesIn("platform/accepted").length, 0);
+    for (const file of filesIn("platform/accepted")) loadPlatformRules(file, file);
+    assert.notEqual(filesIn("platform/rejected").length, 0);
+    for (const file of filesIn("platform/rejected")) assert.notEqual(problemsOf(() => loadPlatformRules(file, file)).length, 0, file);
   });
 
   test("同じ例を誤りにする", () => {

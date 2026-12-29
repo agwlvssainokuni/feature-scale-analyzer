@@ -15,9 +15,6 @@
  */
 import { visible } from "../core/text.ts";
 
-/** 除外の glob を書いた場所。どちらに書いても、対象ルートからの相対パスに当てる。 */
-export type GlobOrigin = "DEFINITION" | "OPTION";
-
 /** 直し方の文で使う、除外の glob の呼び名。 */
 export const EXCLUDES_NAME = "除外のパターン（定義の excludes と --exclude）";
 
@@ -27,16 +24,16 @@ export const GLOB_FIX =
 /** glob の 1 つの段。DIRECTORIES は `**`（0 個以上の段）。 */
 type Segment = RegExp | "DIRECTORIES";
 
-/** glob の書き方の誤り。正しければ undefined。 */
-export function globProblem(text: string): string | undefined {
-  if (text.trim() === "") return "除外のパターンが空です";
+/** glob の書き方の誤り。正しければ undefined。subject は、文の主語にする呼び名（「除外のパターン」など）。 */
+export function globProblem(text: string, subject: string): string | undefined {
+  if (text.trim() === "") return `${subject}が空です`;
   const unusable = /[[\]{}\\]/.exec(text)?.[0];
-  if (unusable !== undefined) return `除外のパターンに使えない文字 ${unusable} があります：${text}`;
-  if (text.startsWith("/")) return `除外のパターンが / で始まっています（対象ルートからの相対パスで書きます）：${text}`;
+  if (unusable !== undefined) return `${subject}に使えない文字 ${unusable} があります：${text}`;
+  if (text.startsWith("/")) return `${subject}が / で始まっています（対象ルートからの相対パスで書きます）：${text}`;
   for (const segment of text.split("/")) {
-    if (segment === "") return `除外のパターンに空の段があります（// や末尾の / は書けません）：${text}`;
-    if (segment === "." || segment === "..") return `除外のパターンに ./ や ../ の段があります：${text}`;
-    if (segment !== "**" && segment.includes("**")) return `除外のパターンで ** が段の一部になっています（** は段の全体として書きます）：${text}`;
+    if (segment === "") return `${subject}に空の段があります（// や末尾の / は書けません）：${text}`;
+    if (segment === "." || segment === "..") return `${subject}に ./ や ../ の段があります：${text}`;
+    if (segment !== "**" && segment.includes("**")) return `${subject}で ** が段の一部になっています（** は段の全体として書きます）：${text}`;
   }
   return undefined;
 }
@@ -47,15 +44,13 @@ function compileSegment(segment: string): Segment {
   return new RegExp(`^${source}$`, "su");
 }
 
-/** 計測から外すファイルを選ぶ glob。書き方は globProblem で確かめてから作る。 */
+/** ファイルを選ぶ glob。書き方は globProblem で確かめてから作る。 */
 export class Glob {
   readonly text: string;
-  readonly origin: GlobOrigin;
   private readonly segments: readonly Segment[];
 
-  constructor(text: string, origin: GlobOrigin) {
+  constructor(text: string) {
     this.text = text;
-    this.origin = origin;
     this.segments = text.split("/").map(compileSegment);
   }
 
@@ -78,9 +73,22 @@ export class Glob {
   }
 }
 
-/** glob と、当たったファイルの数。 */
-export interface GlobUse {
-  glob: Glob;
+/** 除外の glob を書いた場所。どちらに書いても、対象ルートからの相対パスに当てる。 */
+export type ExcludeOrigin = "DEFINITION" | "OPTION";
+
+/** 計測から外すファイルを選ぶ glob。 */
+export class Exclude extends Glob {
+  readonly origin: ExcludeOrigin;
+
+  constructor(text: string, origin: ExcludeOrigin) {
+    super(text);
+    this.origin = origin;
+  }
+}
+
+/** 除外の glob と、当たったファイルの数。 */
+export interface ExcludeUse {
+  glob: Exclude;
   matchedFiles: number;
 }
 

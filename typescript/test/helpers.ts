@@ -20,7 +20,7 @@ import path from "node:path";
 import { Compiler } from "../src/compiler/compiler.ts";
 import { InputError } from "../src/core/problems.ts";
 import type { Problem } from "../src/core/problems.ts";
-import type { Glob } from "../src/project/glob.ts";
+import type { Exclude } from "../src/project/glob.ts";
 import { scanProject } from "../src/project/scan.ts";
 import { Codebase } from "../src/source/codebase.ts";
 
@@ -72,7 +72,7 @@ export function projectWith(files: Files): string {
   return root;
 }
 
-export function codebaseOf(files: Files, excludes: readonly Glob[] = []): Codebase {
+export function codebaseOf(files: Files, excludes: readonly Exclude[] = []): Codebase {
   return new Codebase(compiler(), scanProject(compiler(), projectWith(files), excludes));
 }
 

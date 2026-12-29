@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import { DeclaredCallees } from "../src/analysis/declared.ts";
 import { readRoutes } from "../src/analysis/routes.ts";
 import { normalizeRoutePath } from "../src/analysis/writtenRoutes.ts";
-import { Glob } from "../src/project/glob.ts";
+import { Exclude } from "../src/project/glob.ts";
 import { REACT_TYPES, codebaseOf } from "./helpers.ts";
 import type { Files } from "./helpers.ts";
 
@@ -26,7 +26,7 @@ const IMPORTS = 'import { Routes, Route, Navigate, Outlet, createBrowserRouter }
 const SCREENS = "export function A() { return null; }\nexport function B() { return null; }\nexport function C() { return null; }\nexport function Guard(props: { children?: unknown; fallback?: unknown }) { return props.children; }\n";
 
 function routesOf(files: Files, ...excludes: string[]) {
-  const codebase = codebaseOf({ ...REACT_TYPES, ...files }, excludes.map((text) => new Glob(text, "OPTION")));
+  const codebase = codebaseOf({ ...REACT_TYPES, ...files }, excludes.map((text) => new Exclude(text, "OPTION")));
   return readRoutes(codebase, new DeclaredCallees(codebase)).routes;
 }
 

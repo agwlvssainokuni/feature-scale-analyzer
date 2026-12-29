@@ -20,17 +20,20 @@ import { Fraction } from "../core/fraction.ts";
 import { InternalError } from "../core/problems.ts";
 import { compareText, groupBy } from "../core/text.ts";
 import type { Visit } from "../reach/reach.ts";
+import type { PlatformRule } from "../definition/platform.ts";
 import type { MeasuredFile } from "../source/codebase.ts";
+import { PlatformMatcher } from "./platform.ts";
+import type { PlatformUse } from "./platform.ts";
 
 /** 複数の機能が到達した単位の行の分け方。EQUAL_REACH は等分、CALL_COUNT は機能ごとの呼び出しの数の比。 */
 export const ALLOCATION_MODES = ["EQUAL_REACH", "CALL_COUNT"] as const;
 export type AllocationMode = (typeof ALLOCATION_MODES)[number];
 
 /**
- * 機能に入らない行の行き先（出力の並び）。
+ * 機能に入らない行の行き先（出力の並び）。PLATFORM は、基盤コード定義の規則に当たるもの。
  * 単位が 1 つもないファイルの行は、呼び出しで届くことがないので、未到達（UNREACHED）と分けて NO_UNIT に入れる。
  */
-export const BUCKETS = ["UNREACHED", "NO_UNIT", "UNATTRIBUTED", "UNPARSED"] as const;
+export const BUCKETS = ["PLATFORM", "UNREACHED", "NO_UNIT", "UNATTRIBUTED", "UNPARSED"] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
 /**
@@ -45,10 +48,12 @@ export type ShareKind = "DIRECT" | "ALLOCATED" | "IMPLICIT";
 export const LINE_SCOPES = ["IN_UNIT", "IN_DECLARATION", "OUTSIDE_UNIT", "UNATTRIBUTED", "WHOLE_FILE"] as const;
 export type LineScope = (typeof LINE_SCOPES)[number];
 
-/** 行の行き先。機能か枠のどちらか 1 つだけを持つ。 */
+/** 行の行き先。機能か枠のどちらか 1 つだけを持つ。PLATFORM は規則ごとに分ける。 */
 interface Target {
   featureId: string | null;
   bucket: Bucket | null;
+  /** PLATFORM のときの、当たった規則。 */
+  ruleId: string | null;
 }
 
 /** 按分の明細。どの行が、どこへ、どれだけ入ったか。 */
@@ -84,11 +89,13 @@ export interface UnreachedFile {
 
 export interface Allocation {
   mode: AllocationMode;
-  /** 機能（ID の順）、枠の順。同じ行き先の中は、相対パス・シグネチャ・行のあるところの順。 */
+  /** 機能（ID の順）、枠の順。同じ行き先の中は、相対パス・シグネチャ・行のあるところ・規則の順。 */
   shares: Share[];
   /** ID の順。 */
   features: FeatureScale[];
   buckets: Record<Bucket, LineShares>;
+  /** 基盤コード定義の規則ごとの、当たったもの（書いた順）。 */
+  platform: PlatformUse[];
   /** 未到達の code・comment・blank の多い順、相対パスの順。 */
   unreachedFiles: UnreachedFile[];
   /** 全体総量。行き先からではなく、ファイルの行から数える。 */
@@ -101,6 +108,7 @@ export interface AllocationInput {
   files: readonly MeasuredFile[];
   declarations: readonly DeclarationLines[];
   visits: readonly Visit[];
+  platformRules: readonly PlatformRule[];
 }
 
 /** すべての行を、機能と枠に割り振る。 */
@@ -121,7 +129,9 @@ class Allocator {
   private readonly visitsByUnit: ReadonlyMap<string, readonly Visit[]>;
   private readonly declarationsByFile: ReadonlyMap<string, readonly DeclarationLines[]>;
   private readonly featureTargets: ReadonlyMap<string, Target>;
-  private readonly bucketTargets = Object.fromEntries(BUCKETS.map((bucket) => [bucket, { featureId: null, bucket }])) as Record<Bucket, Target>;
+  private readonly bucketTargets = Object.fromEntries(BUCKETS.map((bucket) => [bucket, { featureId: null, bucket, ruleId: null }])) as Record<Bucket, Target>;
+  private readonly matcher: PlatformMatcher;
+  private readonly platformTargets: ReadonlyMap<PlatformRule, Target>;
   private readonly shares: Share[] = [];
   private readonly unreachedFiles: UnreachedFile[] = [];
 
@@ -129,7 +139,9 @@ class Allocator {
     this.input = input;
     this.visitsByUnit = groupBy(input.visits, (v) => v.signature);
     this.declarationsByFile = groupBy(input.declarations, (d) => d.relativePath);
-    this.featureTargets = new Map(input.featureIds.map((featureId) => [featureId, { featureId, bucket: null }]));
+    this.featureTargets = new Map(input.featureIds.map((featureId) => [featureId, { featureId, bucket: null, ruleId: null }]));
+    this.matcher = new PlatformMatcher(input.platformRules);
+    this.platformTargets = new Map(input.platformRules.map((rule) => [rule, { featureId: null, bucket: "PLATFORM", ruleId: rule.ruleId }]));
   }
 
   run(): Allocation {
@@ -144,6 +156,7 @@ class Allocator {
       shares: this.shares.sort(compareShares),
       features: this.featureScales(),
       buckets: this.bucketTotals(),
+      platform: this.platformUses(),
       unreachedFiles: this.unreachedFiles.sort((a, b) => compareAmounts(b.unreached, a.unreached) || compareText(a.relativePath, b.relativePath)),
       totals,
     };
@@ -151,8 +164,9 @@ class Allocator {
 
   private allocateFile(file: MeasuredFile): void {
     const { relativePath, units } = file;
-    if (file.failure !== undefined) {
-      this.give(this.bucketTargets.UNPARSED, { relativePath, signature: null, kind: null, scope: "WHOLE_FILE", lines: shareOf(file.totals) });
+    const rule = this.matcher.ruleForFile(relativePath);
+    if (rule || file.failure !== undefined) {
+      this.give(rule ? this.platformTargets.get(rule)! : this.bucketTargets.UNPARSED, { relativePath, signature: null, kind: null, scope: "WHOLE_FILE", lines: shareOf(file.totals) });
       return;
     }
     this.give(this.bucketTargets.UNATTRIBUTED, { relativePath, signature: null, kind: null, scope: "UNATTRIBUTED", lines: shareOf(file.unattributed) });
@@ -165,6 +179,8 @@ class Allocator {
     const { UNREACHED } = this.bucketTargets;
     const unreachedUnits: string[] = [];
     const parts = units.map(({ name, lines, signature }): Part => {
+      const rule = this.matcher.ruleForUnit(signature);
+      if (rule) return { signature, lines, targets: [{ target: this.platformTargets.get(rule)!, weight: 1 }] };
       const visits = this.visitsByUnit.get(signature) ?? [];
       if (visits.length === 0) unreachedUnits.push(name);
       const targets = visits.map((visit) => ({ target: this.featureTarget(visit.featureId), weight: this.weightOf(visit) }));
@@ -260,6 +276,15 @@ class Allocator {
     for (const { bucket, lines } of this.shares) if (bucket !== null) addShares(totals[bucket], lines);
     return totals;
   }
+
+  private platformUses(): PlatformUse[] {
+    const sharesByRule = groupBy(this.shares, (s) => s.ruleId);
+    return this.matcher.countMatches(this.input.files).map(({ rule, matched }) => {
+      const lines = noShares();
+      for (const share of sharesByRule.get(rule.ruleId) ?? []) addShares(lines, share.lines);
+      return { rule, matched, lines };
+    });
+  }
 }
 
 /** 単位のないファイルの、どの宣言にも入らない行（取り込みの文など）。 */
@@ -277,7 +302,8 @@ function compareShares(a: Share, b: Share): number {
     compareText(a.featureId ?? "", b.featureId ?? "") ||
     compareText(a.relativePath, b.relativePath) ||
     compareText(a.signature ?? "", b.signature ?? "") ||
-    LINE_SCOPES.indexOf(a.scope) - LINE_SCOPES.indexOf(b.scope)
+    LINE_SCOPES.indexOf(a.scope) - LINE_SCOPES.indexOf(b.scope) ||
+    compareText(a.ruleId ?? "", b.ruleId ?? "")
   );
 }
 

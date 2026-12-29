@@ -96,6 +96,14 @@ export class Fields {
   }
 }
 
+/** 形式の版が、読める 1 系のものかを確かめる。 */
+export function checkSchemaVersion(fields: Fields): void {
+  const version = fields.get("schemaVersion");
+  if (version && !/^1(\.[0-9]+)*$/.test(version.string ?? version.numberText ?? "")) {
+    version.report("schemaVersion が 1 系の版（1・1.0 など）ではありません", 'schemaVersion には "1.0" を書いてください。');
+  }
+}
+
 class Source {
   /** 誤りの文に出すファイルの名前。 */
   readonly name: string;

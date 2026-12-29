@@ -1,0 +1,7 @@
+# 付属の小さなアプリの基盤コード定義。全部の画面の枠と、起動のファイル
+schemaVersion: "1.0"
+rules:
+  - id: layout
+    unit: src/components/Layout.tsx#Layout
+  - id: main
+    file: src/main.tsx
