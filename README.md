@@ -52,7 +52,6 @@ node dist/fsa.mjs analyze \
 | 基盤の規則 | `file`・`class`・`method` | `file`・`unit` |
 | 型・定数だけのファイル | 未到達 | 使う機能に割り振る |
 | `suggest-entrypoints` が拾う入口 | Spring のリクエストマッピングなど | React Router のルート |
-| 按分だけをやり直す（`report`） | あり | なし |
 
 ## ライセンス
 

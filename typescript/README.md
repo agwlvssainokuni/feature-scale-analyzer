@@ -65,6 +65,12 @@ node dist/fsa.mjs analyze \
    node dist/fsa.mjs analyze --project-root ../../my-app --entrypoints my-app.yaml
    ```
 
+5. 按分の方式や基盤の範囲を変えるときは、ソースを読み直さずに出力だけをやり直せます。
+
+   ```sh
+   node dist/fsa.mjs report --run-dir fsa-out/<実行 ID> --allocation CALL_COUNT --platform platform.yaml
+   ```
+
 ### `analyze` の引数
 
 | 引数 | 意味 | 既定 |
@@ -130,7 +136,7 @@ rules:
 - **4 章の「未到達のファイル」**：どの機能からも届かなかったコードです。使っていないコードのほか、アプリの枠（共通のレイアウトなど）や、割り当て漏れの画面のコードも入ります。アプリの枠は、[基盤コード定義](#基盤コード定義)に書くと分けられます。
 - **5 章の「要確認」**：割り当て漏れのルート、見つからなかった起点、呼び出し先を決められなかったところです。定義を直して測り直すと、未到達が減ります。
 
-読めないルートの書き方などの制限は、仕様書の[制限](docs/specification.md#14-制限)にあります。
+読めないルートの書き方などの制限は、仕様書の[制限](docs/specification.md#15-制限)にあります。
 
 表計算ソフトで見るときは、`result/features.csv`（機能ごと）と `result/shares.csv`（どのファイルのどの関数が、どの機能へ何行入ったか）が使えます。
 

@@ -32,6 +32,15 @@ export interface AnalyzeOptions {
   excludes: Exclude[];
 }
 
+/** report の引数。パスは書いたまま。書いていないものは undefined で、元の実行のものを使う。 */
+export interface ReportOptions {
+  runDir: string;
+  platform: string | undefined;
+  outputDir: string | undefined;
+  formats: OutputFormat[] | undefined;
+  allocation: AllocationMode | undefined;
+}
+
 /** suggest-entrypoints の引数。パスは書いたまま。 */
 export interface SuggestOptions {
   projectRoot: string;
@@ -40,7 +49,11 @@ export interface SuggestOptions {
 }
 
 /** 読み取ったコマンド。help は、使い方を尋ねられたとき。 */
-export type Command = { name: "analyze"; options: AnalyzeOptions } | { name: "suggest-entrypoints"; options: SuggestOptions } | { name: "help"; text: string };
+export type Command =
+  | { name: "analyze"; options: AnalyzeOptions }
+  | { name: "report"; options: ReportOptions }
+  | { name: "suggest-entrypoints"; options: SuggestOptions }
+  | { name: "help"; text: string };
 
 interface Option {
   /** 値の呼び名。 */
@@ -98,6 +111,30 @@ const COMMANDS: Readonly<Record<string, CommandSpec>> = {
         excludes: readExcludes(values.all("--exclude")),
       },
     }),
+  },
+  report: {
+    summary: "保存してある実行の、按分と出力だけをやり直す（ソースは読み直さない）",
+    options: {
+      "--run-dir": { value: "実行のディレクトリ", help: "analyze か report が作った <出力先>/<実行 ID>。中は変えない", isRequired: true },
+      "--platform": { value: "基盤の定義", help: "基盤コード定義（YAML・JSON・CSV）。既定は元の実行の規則" },
+      "--output-dir": { value: "出力先", help: "出力先（既定は --run-dir の親のディレクトリ）" },
+      "--format": { value: "形式", help: `${FORMAT_HELP}（既定は元の実行と同じ）` },
+      "--allocation": { value: "按分方式", help: `${ALLOCATION_HELP}。既定は元の実行と同じ` },
+    },
+    read: (values) => {
+      const formats = values.one("--format");
+      const allocation = values.one("--allocation");
+      return {
+        name: "report",
+        options: {
+          runDir: values.required("--run-dir"),
+          platform: values.one("--platform"),
+          outputDir: values.one("--output-dir"),
+          formats: formats === undefined ? undefined : readFormats(formats),
+          allocation: allocation === undefined ? undefined : readAllocation(allocation),
+        },
+      };
+    },
   },
   "suggest-entrypoints": {
     summary: "画面のルートを拾い、エントリポイント定義のひな形を書く",

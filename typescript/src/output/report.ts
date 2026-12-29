@@ -16,7 +16,7 @@
 import { BUCKETS } from "../allocation/allocate.ts";
 import type { Allocation, AllocationMode, Bucket } from "../allocation/allocate.ts";
 import type { Reconciliation } from "../allocation/reconcile.ts";
-import type { CallGraph, UnresolvedCall } from "../analysis/callGraph.ts";
+import type { UnresolvedCall } from "../analysis/callGraph.ts";
 import { CALLEE_LIMIT, UNRESOLVED_REASONS } from "../analysis/callees.ts";
 import type { UnresolvedReason } from "../analysis/callees.ts";
 import { PASSING_LIMIT } from "../analysis/declared.ts";
@@ -26,14 +26,9 @@ import type { LineShares } from "../core/amounts.ts";
 import { formatHundredths } from "../core/fraction.ts";
 import { groupBy, visible } from "../core/text.ts";
 import { TOOL_VERSION } from "../core/version.ts";
-import type { Definition } from "../definition/definition.ts";
+import type { Measurement, RunSettings } from "../measurement/measurement.ts";
 import { unusedGlobWarning } from "../project/glob.ts";
-import type { ProjectScan } from "../project/scan.ts";
-import { screenNames } from "../reach/coverage.ts";
-import type { RouteCoverage } from "../reach/coverage.ts";
 import { describeEntryWarning } from "../reach/entrypoints.ts";
-import type { EntryWarning } from "../reach/entrypoints.ts";
-import type { MeasuredFile } from "../source/codebase.ts";
 import { MarkdownWriter, codeSpan, number, text } from "./markdown.ts";
 import { UNRESOLVED_FILE } from "./results.ts";
 import { formatTime } from "./runDirectory.ts";
@@ -44,13 +39,8 @@ export const SHOWN_CALLS = 50;
 /** レポートに書く、1 回の実行の結果。 */
 export interface RunResult {
   runId: string;
-  startedAt: Date;
-  definition: Definition;
-  scan: Pick<ProjectScan, "globUses" | "followedConfigs" | "warnings">;
-  files: readonly MeasuredFile[];
-  graph: CallGraph;
-  entryWarnings: readonly EntryWarning[];
-  coverage: RouteCoverage;
+  settings: RunSettings;
+  measurement: Measurement;
   allocation: Allocation;
   reconciliation: Reconciliation;
   /** 式と読まれないように、先頭に `'` を付けた CSV の値があったか。 */
@@ -89,14 +79,16 @@ const exact = (shares: LineShares) => LINE_KINDS.map((kind) => shares[kind].toSt
 
 /** `report.md` の中身。実行 ID と開始時刻の行のほかは、同じ入力なら同じになる。 */
 export function renderReport(result: RunResult): string {
+  const { settings, measurement } = result;
   const out = new MarkdownWriter();
   out.heading(1, "機能別のコード規模");
   out.list([
     `実行 ID：${result.runId}`,
+    ...(settings.sourceRunId === null ? [] : [`元の実行：${visible(settings.sourceRunId)}（計測と到達の結果を引き継ぎ、按分と出力だけをやり直しました）`]),
     `ツールの版：${TOOL_VERSION}`,
-    `開始時刻（UTC）：${formatTime(result.startedAt)}`,
-    `按分方式：${result.allocation.mode}`,
-    `診断：未解決の呼び出し ${result.graph.unresolved.length} 件、解析不可のファイル ${result.files.filter((f) => f.failure !== undefined).length} 件`,
+    `開始時刻（UTC）：${formatTime(settings.startedAt)}`,
+    `按分方式：${settings.mode}`,
+    `診断：未解決の呼び出し ${measurement.unresolved.length} 件、解析不可のファイル ${measurement.files.filter((f) => f.failure !== undefined).length} 件`,
   ]);
   writeReconciliation(out, result);
   writeFeatures(out, result);
@@ -135,8 +127,8 @@ function writeReconciliation(out: MarkdownWriter, { allocation: { totals }, reco
   }
 }
 
-function writeFeatures(out: MarkdownWriter, { definition, allocation: { features } }: RunResult): void {
-  const descriptions = new Map(definition.features.map((f) => [f.featureId, f.description ?? ""]));
+function writeFeatures(out: MarkdownWriter, { measurement, allocation: { features } }: RunResult): void {
+  const descriptions = new Map(measurement.features.map((f) => [f.featureId, f.description ?? ""]));
   out.heading(2, "2. 機能別の規模");
   out.paragraph(
     "機能ごとの規模と内訳です。直接到達は、その機能だけが到達した単位の行です。按分で受け取った分は、複数の機能が到達した単位の行を分けた分と、単位の外の行を比率で分けた分です。暗黙の紐づけは、単位のないファイル（型・定数・文言など）の行のうち、その機能が使う宣言や文言の分です（呼び出しで到達したものではないので、分けて示します）。表の値は小数第 2 位で四捨五入しています。",
@@ -202,9 +194,9 @@ function writeBuckets(out: MarkdownWriter, { allocation: { buckets, unreachedFil
   );
 }
 
-function writeFindings(out: MarkdownWriter, { graph, files, entryWarnings, coverage }: RunResult): void {
+function writeFindings(out: MarkdownWriter, { measurement: { unresolved, files, entryWarnings, coverage } }: RunResult): void {
   out.heading(2, "5. 要確認");
-  writeUnresolved(out, graph.unresolved);
+  writeUnresolved(out, unresolved);
 
   out.heading(3, "解析できなかったファイル");
   const failed = files.flatMap(({ relativePath, failure }) => (failure === undefined ? [] : [[relativePath, failure]]));
@@ -233,7 +225,7 @@ function writeFindings(out: MarkdownWriter, { graph, files, entryWarnings, cover
     );
     out.table(
       [text("パス"), text("ファイル"), number("行"), text("描く部品")],
-      unassigned.map((route) => [route.path, route.relativePath, route.line, screenNames(route)]),
+      unassigned.map((route) => [route.path, route.relativePath, route.line, route.screens]),
     );
   }
   if (ignored.length > 0) {
@@ -265,7 +257,7 @@ function writeUnresolved(out: MarkdownWriter, unresolved: readonly UnresolvedCal
   }
 }
 
-function writeMethod(out: MarkdownWriter, { allocation: { mode }, csvGuarded, graph, scan: { globUses, followedConfigs, warnings } }: RunResult): void {
+function writeMethod(out: MarkdownWriter, { settings: { mode }, csvGuarded, measurement: { externalCalls, scan: { globUses, followedConfigs, warnings } } }: RunResult): void {
   out.heading(2, "6. 算出方法");
   const items: (string | string[])[] = [
     "行の分類：物理行（LF・CRLF・CR で区切る）を、コメントの外に空白でない文字があれば code、コメントの中にだけあれば comment、どちらもなければ blank とします。文字列・テンプレートリテラル・正規表現・JSX のテキストの中の `//` はコメントとみなしません。",
@@ -277,7 +269,7 @@ function writeMethod(out: MarkdownWriter, { allocation: { mode }, csvGuarded, gr
     "単位のないファイルの行：型・定数などの宣言は、その名前を書いた単位に到達した機能で等分します（別の宣言を通した使い方もたどります）。文言の辞書は 1 件ごとに、その鍵の文字列（`orders.title` など）を書いた単位に到達した機能で等分します。取り込みなどの残りの行は、ファイルの中の比率で分けます。起動の処理のように、機能の決まらないところも使う宣言は割り振りません。",
     `按分の方式：${mode}。${MODE_NOTES[mode]}、単位の外の行は、そのファイルの単位の行が各行き先に入った比率で、行の種類ごとに分けます。値は正確な分数で計算し、表示のときだけ小数第 2 位で四捨五入します。`,
     "基盤：基盤コード定義の規則に当たる単位の行は、どの機能が到達していても基盤の枠に入れます。ファイルの規則に当たるファイルは、すべての行を入れます。到達は変えないので、基盤のコードを通った先もたどります。",
-    `外部の呼び出し（対象のファイルの外の宣言か、単位でないものの呼び出し）：${graph.externalCalls} 件（到達にも未解決にも使いません）`,
+    `外部の呼び出し（対象のファイルの外の宣言か、単位でないものの呼び出し）：${externalCalls} 件（到達にも未解決にも使いません）`,
   ];
 
   if (csvGuarded) items.push("CSV の値：表計算ソフトで式として動かないように、`=`・`+`・`-`・`@` などで始まる文字列の先頭に `'` を付けました。");

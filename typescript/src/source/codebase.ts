@@ -27,13 +27,17 @@ import type { Span } from "./lines.ts";
 import { findUnits } from "./units.ts";
 import type { FoundUnit } from "./units.ts";
 
-/** 到達と按分の単位。 */
-export interface Unit extends Span {
+/** 到達と按分の単位と、その行。 */
+export interface MeasuredUnit {
   /** `<相対パス>#<名前>`。 */
   signature: string;
-  relativePath: string;
   name: string;
   lines: LineCounts;
+}
+
+/** 構文木の中の場所の分かる単位。 */
+export interface Unit extends MeasuredUnit, Span {
+  relativePath: string;
 }
 
 /** 計測したファイル。単位の行・単位の外・未帰属の合計が、ファイルの行になる。 */
@@ -41,7 +45,7 @@ export interface MeasuredFile {
   relativePath: string;
   totals: LineCounts;
   /** シグネチャの順。 */
-  units: Unit[];
+  units: readonly MeasuredUnit[];
   outside: LineCounts;
   unattributed: LineCounts;
   /** 解析できなかった理由。このときはすべての行を outside に数え、単位は持たない。 */
@@ -50,6 +54,7 @@ export interface MeasuredFile {
 
 /** 解析できたファイル。 */
 export interface ParsedFile extends MeasuredFile {
+  units: readonly Unit[];
   sourceFile: ts.SourceFile;
   table: LineTable;
 }

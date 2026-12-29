@@ -105,7 +105,11 @@ function shareRow(runId: string, { featureId, bucket, signature, relativePath, k
 
 /** 未解決の呼び出しの全件。並びはレポートと同じ。 */
 export function renderUnresolved(calls: readonly UnresolvedCall[]): string {
-  return renderJson(calls.map(({ reason, path, line, column, caller, expression }) => ({ reason, path, line, column, caller, expression })));
+  return renderJson(calls.map(unresolvedRow));
+}
+
+export function unresolvedRow({ reason, path, line, column, caller, expression }: UnresolvedCall): Row {
+  return { reason, path, line, column, caller, expression };
 }
 
 export function renderReconciliation(runId: string, allocation: Allocation, reconciliation: Reconciliation): string {

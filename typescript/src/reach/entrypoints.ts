@@ -21,7 +21,8 @@ import type { Entrypoint, Feature } from "../definition/definition.ts";
 import { EXCLUDES_NAME } from "../project/glob.ts";
 
 /** 定義に書いた起点が、単位に結び付かなかった理由。 */
-export type EntryWarningReason = "NO_ROUTE" | "NO_SCREEN" | "PART_NOT_UNIT" | "NO_UNIT";
+export const ENTRY_WARNING_REASONS = ["NO_ROUTE", "NO_SCREEN", "PART_NOT_UNIT", "NO_UNIT"] as const;
+export type EntryWarningReason = (typeof ENTRY_WARNING_REASONS)[number];
 
 /** 起点が見つからなかったことの警告。解析は続ける。 */
 export interface EntryWarning {

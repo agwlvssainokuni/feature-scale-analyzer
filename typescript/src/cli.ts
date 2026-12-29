@@ -18,11 +18,13 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import { allocate } from "./allocation/allocate.ts";
 import { analyze } from "./commands/analyze.ts";
+import { report } from "./commands/report.ts";
 import { suggestEntrypoints } from "./commands/suggest.ts";
 import { InputError, describeProblems } from "./core/problems.ts";
 import { visible } from "./core/text.ts";
 import type { Environment } from "./environment.ts";
 import { parseCommand } from "./options.ts";
+import type { RunDirectory } from "./output/runDirectory.ts";
 
 export const EXIT_OK = 0;
 export const EXIT_INPUT_ERROR = 1;
@@ -32,6 +34,7 @@ export const EXIT_INTERNAL_ERROR = 3;
 /** 引数を読んでコマンドを動かし、終了コードを返す。 */
 export function main(argv: readonly string[], env: Environment): number {
   let directory: string | undefined;
+  const onCreate = (created: RunDirectory) => (directory = created.path);
   try {
     const command = parseCommand(argv);
     switch (command.name) {
@@ -42,7 +45,9 @@ export function main(argv: readonly string[], env: Environment): number {
         suggestEntrypoints(command.options, env);
         return EXIT_OK;
       case "analyze":
-        return analyze(command.options, env, (created) => (directory = created.path)) ? EXIT_OK : EXIT_UNBALANCED;
+        return analyze(command.options, env, onCreate) ? EXIT_OK : EXIT_UNBALANCED;
+      case "report":
+        return report(command.options, env, onCreate) ? EXIT_OK : EXIT_UNBALANCED;
     }
   } catch (e) {
     if (e instanceof InputError) {

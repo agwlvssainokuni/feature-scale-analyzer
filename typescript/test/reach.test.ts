@@ -19,7 +19,7 @@ import type { CallGraph } from "../src/analysis/callGraph.ts";
 import type { Passing } from "../src/analysis/callers.ts";
 import type { Route } from "../src/analysis/routes.ts";
 import type { Definition, Entrypoint } from "../src/definition/definition.ts";
-import { checkCoverage, screenNames } from "../src/reach/coverage.ts";
+import { checkCoverage } from "../src/reach/coverage.ts";
 import { describeEntryWarning, rejectExcludedEntrypoints, resolveEntrypoints } from "../src/reach/entrypoints.ts";
 import { computeReach } from "../src/reach/reach.ts";
 import type { Unit } from "../src/source/codebase.ts";
@@ -138,7 +138,7 @@ describe("起点", () => {
 });
 
 describe("ルートの割り当て", () => {
-  const unassigned = (definition: Definition, ...routes: Route[]) => checkCoverage(definition, routes).unassigned.map((r) => `${r.path} ${screenNames(r)}`);
+  const unassigned = (definition: Definition, ...routes: Route[]) => checkCoverage(definition, routes).unassigned.map((r) => `${r.path} ${r.screens}`);
 
   test("機能のルートか ignoredRoutes にあるか、画面が機能の unit にあれば、割り当て済み", () => {
     const definition = definitionOf({ F: ["/a/", "B.tsx#B", "Guard.tsx#Guard"] }, ["*"]);

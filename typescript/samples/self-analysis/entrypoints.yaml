@@ -49,6 +49,11 @@ features:
       - unit: src/output/results.ts#renderResults
       - unit: src/output/results.ts#renderUnresolved
       - unit: src/output/results.ts#renderReconciliation
+  - featureId: INTERMEDIATE
+    description: 計測の結果を保存し、按分と出力のやり直しのために読み直す
+    entrypoints:
+      - unit: src/measurement/save.ts#renderIntermediate
+      - unit: src/measurement/load.ts#loadRun
   - featureId: SUGGEST
     description: 画面のルートから、エントリポイント定義のひな形を作る
     entrypoints:

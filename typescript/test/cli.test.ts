@@ -19,53 +19,13 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { allocate } from "../src/allocation/allocate.ts";
-import { EXIT_INPUT_ERROR, EXIT_INTERNAL_ERROR, EXIT_OK, EXIT_UNBALANCED, main } from "../src/cli.ts";
+import { EXIT_INPUT_ERROR, EXIT_INTERNAL_ERROR, EXIT_OK, EXIT_UNBALANCED } from "../src/cli.ts";
 import { Fraction } from "../src/core/fraction.ts";
-import type { Environment } from "../src/environment.ts";
+import { INTERMEDIATE } from "../src/measurement/save.ts";
 import { REACT_TYPES, projectWith, temporaryDirectory } from "./helpers.ts";
 import type { Files } from "./helpers.ts";
-
-const SHOP = path.join(import.meta.dirname, "..", "samples", "shop");
-
-interface Run {
-  code: number;
-  stdout: string;
-  stderr: string;
-  /** 結果のファイルの名前から中身へ。実行のディレクトリを作っていなければ undefined。 */
-  results: Record<string, string> | undefined;
-  directory: string | undefined;
-}
-
-/** 仮の出力先で fsa を動かす。 */
-function run(args: readonly string[], change: Partial<Environment> = {}): Run {
-  const cwd = temporaryDirectory();
-  let stdout = "";
-  let stderr = "";
-  const code = main(args, {
-    stdout: (text) => (stdout += text),
-    stderr: (text) => (stderr += text),
-    cwd,
-    now: () => new Date("2026-12-05T10:00:00Z"),
-    randomBytes: () => new Uint8Array([1, 2, 3, 4]),
-    allocate,
-    ...change,
-  });
-  const output = path.join(cwd, "fsa-out");
-  const [name] = fs.existsSync(output) ? fs.readdirSync(output) : [];
-  if (name === undefined) return { code, stdout, stderr, results: undefined, directory: undefined };
-  const directory = path.join(output, name);
-  const results = Object.fromEntries(filesIn(directory).map((file) => [file, fs.readFileSync(path.join(directory, file), "utf8")]));
-  return { code, stdout, stderr, results, directory };
-}
-
-function filesIn(directory: string): string[] {
-  return fs
-    .readdirSync(directory)
-    .flatMap((name) => (fs.statSync(path.join(directory, name)).isDirectory() ? filesIn(path.join(directory, name)).map((inner) => `${name}/${inner}`) : [name]))
-    .sort();
-}
-
-const shop = (...more: string[]) => ["analyze", "--project-root", SHOP, "--entrypoints", path.join(SHOP, "entrypoints.yaml"), ...more];
+import { SHOP, filesIn, run, section, shop } from "./runCli.ts";
+import type { Run } from "./runCli.ts";
 
 /** 仮のプロジェクトと定義で動かす。 */
 function runWith(files: Files, definition: string, ...more: string[]): Run {
@@ -77,14 +37,7 @@ function runWith(files: Files, definition: string, ...more: string[]): Run {
 
 const definitionOf = (...entrypoints: string[]) => `features:\n  - featureId: F\n    entrypoints:\n${entrypoints.map((e) => `      - ${e}\n`).join("")}`;
 
-/** レポートの、見出しの下の部分。 */
-function section(report: string, title: string): string {
-  const from = report.indexOf(` ${title}\n`);
-  assert.ok(from >= 0, `見出しがありません：${title}`);
-  const rest = report.slice(from + title.length + 2);
-  const end = rest.search(/^#{2,3} /m);
-  return end < 0 ? rest : rest.slice(0, end);
-}
+const INTERMEDIATE_FILES = Object.values(INTERMEDIATE).sort();
 
 describe("付属のアプリの計測", () => {
   const { code, stdout, stderr, results, directory } = run(shop());
@@ -101,7 +54,7 @@ describe("付属のアプリの計測", () => {
 `,
     );
     const tables = ["buckets", "features", "shares"].flatMap((name) => [`result/${name}.csv`, `result/${name}.jsonl`]);
-    assert.deepEqual(Object.keys(results!), [...["report.md", "result/reconciliation.json", "result/unresolved.json", ...tables]].sort());
+    assert.deepEqual(Object.keys(results!), [...INTERMEDIATE_FILES, "report.md", ...["result/reconciliation.json", "result/unresolved.json", ...tables].sort()]);
   });
 
   test("明細の合計は、機能と枠の行の数と一致する", () => {
@@ -112,9 +65,9 @@ describe("付属のアプリの計測", () => {
     for (const { featureId, bucket, code } of [...rows("features"), ...rows("buckets")]) assert.equal(`${sums.get(featureId ?? bucket) ?? 0}`, code);
   });
 
-  test("選んだ形式だけを書く。整合と未解決の呼び出しは、いつも書く", () => {
-    assert.deepEqual(Object.keys(run(shop("--format", "json, json")).results!), ["result/reconciliation.json", "result/result.json", "result/unresolved.json"]);
-    assert.deepEqual(Object.keys(run(shop("--format=md")).results!), ["report.md", "result/reconciliation.json", "result/unresolved.json"]);
+  test("選んだ形式だけを書く。中間データ・整合・未解決の呼び出しは、いつも書く", () => {
+    assert.deepEqual(Object.keys(run(shop("--format", "json, json")).results!), [...INTERMEDIATE_FILES, "result/reconciliation.json", "result/result.json", "result/unresolved.json"]);
+    assert.deepEqual(Object.keys(run(shop("--format=md")).results!), [...INTERMEDIATE_FILES, "report.md", "result/reconciliation.json", "result/unresolved.json"]);
   });
 
   test("機能ごとの行の数を、正確な分数で書く", () => {
@@ -332,6 +285,8 @@ describe("終了コード", () => {
       [[], /サブコマンドがありません/],
       [["measure"], /知らないサブコマンドです：measure/],
       [["toString"], /知らないサブコマンドです：toString/],
+      [["report"], /必須の引数がありません：--run-dir/],
+      [["report", "--run-dir=x", "--entrypoints=x"], /知らない引数です：--entrypoints=x/],
       [["suggest-entrypoints", "--entrypoints=x"], /知らない引数です：--entrypoints=x/],
       [["analyze"], /必須の引数がありません：--project-root/],
       [["analyze", "--project-root", SHOP], /必須の引数がありません：--entrypoints/],
@@ -358,6 +313,7 @@ describe("終了コード", () => {
       [["--help"], "使い方：fsa <サブコマンド>"],
       [["analyze", "-h"], "使い方：fsa analyze --project-root <対象ルート> --entrypoints <定義> ["],
       [["analyze", "--project-root", SHOP, "--help"], "使い方：fsa analyze "],
+      [["report", "--help"], "使い方：fsa report --run-dir <実行のディレクトリ> [--platform <基盤の定義>]"],
       [["suggest-entrypoints", "--help"], "使い方：fsa suggest-entrypoints --project-root <対象ルート> [--output <ファイル>] [--exclude <glob>]..."],
     ];
     for (const [args, start] of cases) {
@@ -381,13 +337,13 @@ describe("終了コード", () => {
     assert.equal((JSON.parse(results!["result/reconciliation.json"]!) as { status: string }).status, "NG");
   });
 
-  test("途中で失敗すれば 3 で、書きかけのディレクトリの場所を示す", () => {
+  test("途中で失敗すれば 3 で、書きかけのディレクトリの場所を示す。中間データは残る", () => {
     const { code, stderr, results, directory } = run(shop(), {
       allocate: () => {
         throw new Error("こわれた");
       },
     });
-    assert.deepEqual([code, results], [EXIT_INTERNAL_ERROR, {}]);
+    assert.deepEqual([code, Object.keys(results!)], [EXIT_INTERNAL_ERROR, INTERMEDIATE_FILES]);
     assert.equal(stderr, `内部エラー：Error: こわれた\n途中まで書いた実行のディレクトリを残しました：${directory}\n`);
   });
 });

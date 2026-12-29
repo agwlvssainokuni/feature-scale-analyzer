@@ -20,7 +20,6 @@ import { visible } from "../core/text.ts";
 import type { Environment } from "../environment.ts";
 import { unusedGlobWarning } from "../project/glob.ts";
 import type { ProjectScan } from "../project/scan.ts";
-import { screenNames } from "../reach/coverage.ts";
 import type { RouteCoverage } from "../reach/coverage.ts";
 import { describeEntryWarning } from "../reach/entrypoints.ts";
 import type { EntryWarning } from "../reach/entrypoints.ts";
@@ -44,7 +43,7 @@ export function warnAboutPlatform(uses: readonly PlatformUse[], env: Environment
 export function warnAboutRoutes({ ignored, unassigned }: RouteCoverage, env: Environment): void {
   for (const { path, isKnown } of ignored) if (!isKnown) env.stderr(`警告：ignoredRoutes のパス ${visible(path)} に一致するルートがありません。\n`);
   for (const route of unassigned) {
-    env.stderr(`警告：ルート ${visible(route.path)}（${visible(route.relativePath)}:${route.line}、${visible(screenNames(route))}）をどの機能にも割り当てていません。\n`);
+    env.stderr(`警告：ルート ${visible(route.path)}（${visible(route.relativePath)}:${route.line}、${visible(route.screens)}）をどの機能にも割り当てていません。\n`);
   }
   if (unassigned.length > 0) {
     const screens = unassigned.length === 1 ? "この画面" : "これらの画面";

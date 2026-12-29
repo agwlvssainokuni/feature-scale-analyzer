@@ -17,12 +17,21 @@ import type { Route } from "../analysis/routes.ts";
 import { normalizeRoutePath } from "../analysis/writtenRoutes.ts";
 import type { Definition } from "../definition/definition.ts";
 
+/** どの機能にも割り当てていないルート。 */
+export interface UnassignedRoute {
+  path: string;
+  relativePath: string;
+  line: number;
+  /** 描く部品の名前（見せるためのもの）。 */
+  screens: string;
+}
+
 /** 読み取ったルートを、もれなく機能に割り当ててあるか。 */
 export interface RouteCoverage {
   /** 読み取ったルートの数。0 なら、割り当てのもれは分からない。 */
   routeCount: number;
   /** どの機能にも割り当てていないルート（読み取った順）。 */
-  unassigned: Route[];
+  unassigned: UnassignedRoute[];
   /** ignoredRoutes のパス（書いた順）と、一致するルートがあるか。 */
   ignored: { path: string; isKnown: boolean }[];
 }
@@ -47,7 +56,7 @@ export function checkCoverage({ features, ignoredRoutes }: Definition, routes: r
   const known = new Set(routes.map((r) => r.path));
   return {
     routeCount: routes.length,
-    unassigned: routes.filter((r) => !isAssigned(r)),
+    unassigned: routes.filter((r) => !isAssigned(r)).map((r) => ({ path: r.path, relativePath: r.relativePath, line: r.line, screens: screenNames(r) })),
     ignored: ignoredRoutes.map((path) => ({ path, isKnown: known.has(normalizeRoutePath(path)) })),
   };
 }

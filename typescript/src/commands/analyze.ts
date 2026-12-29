@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 import path from "node:path";
-import { reconcile } from "../allocation/reconcile.ts";
 import { buildCallGraph } from "../analysis/callGraph.ts";
 import type { CallGraph } from "../analysis/callGraph.ts";
 import { Callers } from "../analysis/callers.ts";
@@ -31,9 +30,7 @@ import { loadPlatformRules } from "../definition/platform.ts";
 import type { PlatformRule } from "../definition/platform.ts";
 import type { Environment } from "../environment.ts";
 import type { AnalyzeOptions } from "../options.ts";
-import { renderReport } from "../output/report.ts";
-import { RECONCILIATION_FILE, UNRESOLVED_FILE, renderReconciliation, renderResults, renderUnresolved } from "../output/results.ts";
-import { createRunDirectory, writeResult } from "../output/runDirectory.ts";
+import { createRunDirectory } from "../output/runDirectory.ts";
 import type { RunDirectory } from "../output/runDirectory.ts";
 import type { Exclude } from "../project/glob.ts";
 import { scanProject } from "../project/scan.ts";
@@ -43,7 +40,8 @@ import { rejectExcludedEntrypoints, resolveEntrypoints } from "../reach/entrypoi
 import { computeReach } from "../reach/reach.ts";
 import { Codebase } from "../source/codebase.ts";
 import type { MeasuredFile } from "../source/codebase.ts";
-import { warnAboutEntries, warnAboutPlatform, warnAboutRoutes, warnAboutScan } from "./warnings.ts";
+import { publish } from "./publish.ts";
+import { warnAboutEntries, warnAboutRoutes, warnAboutScan } from "./warnings.ts";
 
 /** 計測の結果と、呼び出しをたどるのに使うもの。コンパイラを閉じた後も使える。 */
 interface Inspection {
@@ -78,25 +76,12 @@ export function analyze(options: AnalyzeOptions, env: Environment, onCreate: (di
   warnAboutRoutes(coverage, env);
   env.stdout(`到達解析が終わりました（機能 ${definition.features.length} 件、呼び出し箇所 ${graph.edges.length} 件）\n`);
 
-  const allocation = env.allocate({ mode: options.allocation, featureIds: definition.features.map((f) => f.featureId), files, declarations, visits, platformRules });
-  warnAboutPlatform(allocation.platform, env);
-  const reconciliation = reconcile(allocation);
-  const { runId } = directory;
-  const { files: results, csvGuarded } = renderResults(runId, allocation, reconciliation, options.formats);
-  for (const { name, content } of results) writeResult(directory, name, content);
-  if (options.formats.includes("md")) {
-    writeResult(directory, "report.md", renderReport({ runId, startedAt, definition, scan, files, graph, entryWarnings, coverage, allocation, reconciliation, csvGuarded }));
-  }
-  writeResult(directory, UNRESOLVED_FILE, renderUnresolved(graph.unresolved));
-  // 最後に書く。これがあれば、結果がすべて書けている。
-  writeResult(directory, RECONCILIATION_FILE, renderReconciliation(runId, allocation, reconciliation));
-
-  const { isBalanced, difference } = reconciliation;
-  env.stdout(`按分と出力が終わりました（総量の整合 ${isBalanced ? "OK" : "NG"}）\n`);
-  const status = isBalanced ? "OK" : `NG（差 code ${difference.code}、comment ${difference.comment}、blank ${difference.blank}）`;
-  const failures = files.filter((f) => f.failure !== undefined).length;
-  env.stdout(`要約：総量の整合 ${status}、未解決の呼び出し ${graph.unresolved.length} 件、解析不可のファイル ${failures} 件、出力先 ${directory.path}\n`);
-  return isBalanced;
+  return publish(
+    directory,
+    { startedAt, sourceRunId: null, mode: options.allocation, formats: options.formats },
+    { features: definition.features, platformRules, files, declarations, visits, unresolved: graph.unresolved, externalCalls: graph.externalCalls, entryWarnings, coverage, scan },
+    env,
+  );
 }
 
 /** コンパイラを使うところ。対象のファイルを計測し、ルートと呼び出しを読む。 */
